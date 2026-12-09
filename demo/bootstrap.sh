@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Levanta el entorno real: HANA Express + destinos SFTP y S3 (MinIO con Object Lock) + API + túnel.
+# Levanta el entorno real: HANA Express + destinos SFTP y S3 (RustFS (compatible S3) con Object Lock) + API + túnel.
 # Escribe estado en la rama "codespace-log" del repo para poder seguirlo.
 set -uo pipefail
 cd "$(dirname "$0")/.."; ROOT=$PWD; W=/workspaces/.pisa; mkdir -p $W
@@ -35,7 +35,7 @@ sudo docker run -d --name hxe -h hxehost -v /tmp/data/hxe:/hana/mounts \
 step "HANA arrancando"
 for i in $(seq 1 120); do sudo docker logs hxe 2>&1 | grep -q "Startup finished" && break; sleep 15; done
 rm -f /tmp/data/hxe/password.json; sudo docker logs hxe 2>&1 | tail -3 > $W/hxe-tail.txt; step "HANA: $(tail -1 $W/hxe-tail.txt)"
-# destinos reales: SFTP y S3 (MinIO con Object Lock)
+# destinos reales: SFTP y S3 (RustFS (compatible S3) con Object Lock)
 sudo docker rm -f sftp minio s3 >/dev/null 2>&1
 SP=$(python3 -c "import secrets;print(secrets.token_hex(8))"); echo $SP > $W/sftp.pw
 sudo docker run -d --name sftp -p 2223:22 -v /tmp/data/dest/sftp:/home/respaldos/hana atmoz/sftp respaldos:$SP:1001 2>&1 | tail -1

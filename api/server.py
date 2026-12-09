@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """API de la consola de respaldos. Solo biblioteca estándar.
-Habla con HANA Express (docker exec hdbsql), copia con rclone a SFTP y S3 (MinIO con Object Lock)
+Habla con HANA Express (docker exec hdbsql), copia con rclone a SFTP y S3 (RustFS (compatible S3) con Object Lock)
 y verifica integridad con SHA-256 y hdbbackupcheck. Sirve también la UI (carpeta ui/)."""
 import json, os, subprocess, threading, time, hashlib, secrets, glob, base64
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
@@ -132,7 +132,7 @@ def state_for(u):
     d = {"user": {"name": u["name"], "role": u["role"], "perms": p}, "job": JOB, "backups": STATE["backups"],
          "approvals": STATE["approvals"], "system": {"sid": "HXE", "tenant": "HXE", "mb": db_size_mb()},
          "dests": [{"n": "SFTP", "loc": "sftp://localhost:2223 (contenedor en el Codespace)", "lock": "Sin candado"},
-                   {"n": "Amazon S3 compatible (MinIO)", "loc": "s3://hana-archivo", "lock": "Object Lock COMPLIANCE 1 día"}]}
+                   {"n": "Amazon S3 compatible (RustFS)", "loc": "s3://hana-archivo", "lock": "Object Lock COMPLIANCE 1 día"}]}
     if "audit" in p:
         d["audit"] = STATE["audit"][:100]
     return d

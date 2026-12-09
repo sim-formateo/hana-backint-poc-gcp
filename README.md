@@ -1,3 +1,24 @@
+# Versión REAL (Codespace, costo 0): qué es real y qué es simulado
+
+**Real, probado el 9 dic 2026:** SAP HANA Express (tenant HXE) con datos de ejemplo (SAPHANADB.ACDOCA 3.0 M, MSEG 1.5 M, VBAP 0.8 M filas);
+`BACKUP DATA USING FILE` real; copia a SFTP (contenedor atmoz/sftp, puerto 2223) y a S3 (RustFS con Object Lock COMPLIANCE 1 día, bucket hana-archivo);
+verificación SHA-256, `rclone check` y `hdbbackupcheck`; API con login (scrypt) y roles Administrador/Operador/Auditor aplicados en el servidor; UI servida por la misma API.
+
+**Simulado o no incluido:** Backint hacia Google Cloud Storage (requiere cuenta de facturación con tarjeta; el guion `poc.sh` y `TUTORIAL.md` lo documentan pero no se han corrido de punta a punta),
+SSO real, S/4HANA instalado y VM con escritorio gráfico (los datos S/4HANA de la UI son de ejemplo), restauración a productivo (solo se registra una solicitud de aprobación),
+y SFTP/S3 viven en el mismo Codespace (no son externos). La pantalla de demo en GitHub Pages es 100 % simulada.
+
+## Reiniciar el entorno
+1. En GitHub crea un Codespace de este repo (máquina de 4 núcleos, 16 GB; imagen universal definida en `.devcontainer`).
+2. En su terminal: `GITHUB_TOKEN=<token> GITHUB_REPOSITORY=sim-formateo/hana-backint-poc-gcp bash demo/bootstrap.sh`. Tarda unos 10 minutos (HANA arranca en ~4).
+3. El script crea HANA, los destinos, los datos, la API (puerto 8080) y un túnel gratuito de Cloudflare; la URL queda en `endpoint.json` de la rama `codespace-log` y en `/workspaces/.pisa/tunnel.log`.
+4. Usuarios: `api/users.json` guarda solo hashes (ana.torres admin, luis.paredes operador, marta.ruiz auditor). Las contraseñas no están en el repo.
+5. Si el Codespace se detiene, vuelve a ejecutar el paso 2. Hay que detener el Codespace al terminar para no gastar horas gratis.
+
+Notas aprendidas: el disco raíz es pequeño (Docker usa /tmp); HANA Express necesita `seccomp=unconfined` y no admite los sysctl kernel.shm*; el puerto 2222 lo usa el SSH del Codespace.
+
+---
+
 # POC: Respaldos SAP HANA con Backint en Google Cloud (costo cero, escalable)
 
 Demuestra de punta a punta: **SAP HANA → Backint → Google Cloud Storage (GCS)**, con seguridad por defecto,
