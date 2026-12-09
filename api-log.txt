@@ -1,0 +1,19 @@
+Traceback (most recent call last):
+  File "/workspaces/hana-backint-poc-gcp/api/server.py", line 10, in <module>
+    HP = os.environ["PISA_HANA_PW"]
+         ~~~~~~~~~~^^^^^^^^^^^^^^^^
+  File "<frozen os>", line 685, in __getitem__
+KeyError: 'PISA_HANA_PW'
+Exception in thread Thread-3 (do_backup):
+Traceback (most recent call last):
+  File "/home/codespace/.python/current/lib/python3.12/threading.py", line 1073, in _bootstrap_inner
+    self.run()
+  File "/home/codespace/.python/current/lib/python3.12/threading.py", line 1010, in run
+    self._target(*self._args, **self._kwargs)
+  File "/workspaces/hana-backint-poc-gcp/api/server.py", line 96, in do_backup
+    sums = {os.path.basename(f): sha(f) for f in files}
+                                 ^^^^^^
+  File "/workspaces/hana-backint-poc-gcp/api/server.py", line 56, in sha
+    with open(path, "rb") as f:
+         ^^^^^^^^^^^^^^^^
+PermissionError: [Errno 13] Permission denied: '/tmp/data/hxe/backup/pisa_20261209_194622_databackup_0_1'
