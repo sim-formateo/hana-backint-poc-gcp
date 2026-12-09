@@ -12,3 +12,4 @@ docker.io/saplabs/hanaexpress:latest
 2a8085640b6e08b604bcb5f47c809353ca98da8d2d7ad7c46b2e350295cd7efb
 [19:36:26] HANA arrancando
 [19:37:58] inicio
+[19:38:08] descargando HANA Express (grande, 10-20 min)
