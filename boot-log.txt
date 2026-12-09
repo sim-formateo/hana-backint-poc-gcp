@@ -18,3 +18,11 @@ docker.io/saplabs/hanaexpress:latest
 ed45ecb9cbd416860261e7c395ad2e1047a80c5b0a53a91a4cc7f59b8ae5859a
 [19:38:12] HANA arrancando
 [19:41:59] HANA: Startup finished!
+Run 'docker run --help' for more information
+Run 'docker run --help' for more information
+/workspaces/.pisa/mc: line 1: 410: command not found
+/workspaces/.pisa/mc: line 3: syntax error near unexpected token `('
+/workspaces/.pisa/mc: line 3: `The open-source MinIO Server, MinIO Client (mc) and MinIO KES projects are'
+/workspaces/.pisa/mc: line 3: `The open-source MinIO Server, MinIO Client (mc) and MinIO KES projects are'
+/workspaces/.pisa/mc: line 3: `The open-source MinIO Server, MinIO Client (mc) and MinIO KES projects are'
+[19:42:19] destinos listos; rclone v1.76.0
