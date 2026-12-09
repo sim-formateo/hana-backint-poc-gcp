@@ -366,3 +366,4 @@ Status: Downloaded newer image for saplabs/hanaexpress:latest
 docker.io/saplabs/hanaexpress:latest
 3f48e9b9123d3494ec9f54a18e5547514b6f40e18147efb1c101922ada0262f4
 [22:42:02] HANA arrancando
+[22:45:49] HANA: Startup finished!
