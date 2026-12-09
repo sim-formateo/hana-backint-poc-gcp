@@ -361,3 +361,4 @@ Your branch is up to date with 'origin/codespace-log'.
 
 nothing to commit, working tree clean
 [22:41:02] inicio
+[22:41:22] descargando HANA Express (grande, 10-20 min)
