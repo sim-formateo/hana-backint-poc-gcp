@@ -33,15 +33,15 @@ def page(db, tab):
         if tab == "fi":
             r, e = q(db, "SELECT BUKRS, GJAHR, COUNT(*), ROUND(SUM(HSL),2) FROM SAPHANADB.ACDOCA GROUP BY BUKRS, GJAHR ORDER BY 1,2")
             out.append("<div class=card><h3>Saldo por sociedad y ejercicio (MXN)</h3>" + table(["Sociedad", "Ejercicio", "Partidas", "Importe"], r) + "</div>")
-            r, e = q(db, "SELECT BELNR, BUKRS, GJAHR, RACCT, TO_VARCHAR(BUDAT), HSL, RHCUR FROM SAPHANADB.ACDOCA ORDER BY HSL DESC LIMIT 10")
+            r, e = q(db, "SELECT BELNR, BUKRS, GJAHR, RACCT, TO_VARCHAR(BUDAT), HSL, RHCUR FROM SAPHANADB.ACDOCA ORDER BY HSL DESC, BELNR ASC LIMIT 10")
             out.append("<div class=card><h3>10 partidas de mayor importe</h3>" + table(["Doc.", "Soc.", "Ejerc.", "Cuenta", "Fecha", "Importe", "Mon."], r) + "</div>")
         elif tab == "mm":
             r, e = q(db, "SELECT WERKS, BWART, COUNT(*), SUM(MENGE) FROM SAPHANADB.MSEG GROUP BY WERKS, BWART ORDER BY 1,2")
             out.append("<div class=card><h3>Movimientos de material por centro (101 entrada, 261 consumo)</h3>" + table(["Centro", "Clase mov.", "Movimientos", "Cantidad"], r) + "</div>")
-            r, e = q(db, "SELECT MATNR, COUNT(*), SUM(MENGE) FROM SAPHANADB.MSEG GROUP BY MATNR ORDER BY 3 DESC LIMIT 10")
+            r, e = q(db, "SELECT MATNR, COUNT(*), SUM(MENGE) FROM SAPHANADB.MSEG GROUP BY MATNR ORDER BY 3 DESC, MATNR ASC LIMIT 10")
             out.append("<div class=card><h3>10 materiales con más movimiento</h3>" + table(["Material", "Movimientos", "Cantidad"], r) + "</div>")
         else:
-            r, e = q(db, "SELECT VBELN, COUNT(*), ROUND(SUM(NETWR),2) FROM SAPHANADB.VBAP GROUP BY VBELN ORDER BY 3 DESC LIMIT 10")
+            r, e = q(db, "SELECT VBELN, COUNT(*), ROUND(SUM(NETWR),2) FROM SAPHANADB.VBAP GROUP BY VBELN ORDER BY 3 DESC, VBELN ASC LIMIT 10")
             out.append("<div class=card><h3>10 pedidos de mayor valor neto</h3>" + table(["Pedido", "Posiciones", "Valor neto (MXN)"], r) + "</div>")
             r, e = q(db, "SELECT COUNT(DISTINCT VBELN), ROUND(SUM(NETWR),2), ROUND(AVG(NETWR),2) FROM SAPHANADB.VBAP")
             out.append("<div class=card><h3>Totales</h3>" + table(["Pedidos", "Valor neto total", "Valor promedio por posición"], r) + "</div>")
