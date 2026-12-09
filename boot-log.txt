@@ -26,3 +26,4 @@ Run 'docker run --help' for more information
 /workspaces/.pisa/mc: line 3: `The open-source MinIO Server, MinIO Client (mc) and MinIO KES projects are'
 /workspaces/.pisa/mc: line 3: `The open-source MinIO Server, MinIO Client (mc) and MinIO KES projects are'
 [19:42:19] destinos listos; rclone v1.76.0
+[19:42:29] datos de ejemplo cargados
