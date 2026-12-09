@@ -1,0 +1,64 @@
+#!/usr/bin/env bash
+# Levanta el entorno real: HANA Express + destinos SFTP y S3 (MinIO con Object Lock) + API + túnel.
+# Escribe estado en la rama "codespace-log" del repo para poder seguirlo.
+set -uo pipefail
+cd "$(dirname "$0")/.."; ROOT=$PWD; W=/workspaces/.pisa; mkdir -p $W
+LOG=$W/boot.log; exec > >(tee -a $LOG) 2>&1
+REPO_URL="https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+GIT="git -c user.name=pisa -c user.email=pisa@users.noreply.github.com"
+publish() { # publish <archivo>... en la rama codespace-log
+  local d=$W/pub; rm -rf $d
+  git clone -q --depth 1 -b codespace-log "$REPO_URL" $d 2>/dev/null || { git init -q $d; git -C $d checkout -q -b codespace-log; }
+  for f in "$@"; do cp "$f" $d/; done
+  $GIT -C $d add -A
+  $GIT -C $d commit -q -m "estado $(date -u +%FT%TZ)" 2>/dev/null
+  $GIT -C $d push -q -f "$REPO_URL" codespace-log 2>&1 | tail -1
+}
+step() { echo "[$(date +%T)] $*"; cp $LOG $W/boot-log.txt; publish $W/boot-log.txt; }
+step "inicio"
+[ -f $W/hana.pw ] || python3 -c "import secrets,string;a=string.ascii_letters+string.digits;print('Aa1'+''.join(secrets.choice(a) for _ in range(16)))" > $W/hana.pw
+HP=$(cat $W/hana.pw)
+sudo mkdir -p /data/hxe/backup /data/dest/sftp /data/dest/s3 && sudo chmod -R 777 /data
+echo "{\"master_password\":\"$HP\"}" > /data/hxe/password.json && chmod 600 /data/hxe/password.json
+printf 'vm.max_map_count=2147483647\nfs.file-max=20000000\nfs.aio-max-nr=18446744073709551615\nvm.swappiness=10\n' | sudo tee /etc/sysctl.d/99-hana.conf >/dev/null; sudo sysctl --system >/dev/null 2>&1
+step "descargando HANA Express (grande, 10-20 min)"
+sudo docker pull saplabs/hanaexpress:latest 2>&1 | tail -2
+sudo docker rm -f hxe >/dev/null 2>&1
+sudo docker run -d --name hxe -h hxehost -v /data/hxe:/hana/mounts \
+  --ulimit nofile=1048576:1048576 --sysctl kernel.shmmax=1073741824 --sysctl net.ipv4.ip_local_port_range='40000 60999' \
+  --sysctl kernel.shmmni=524288 --sysctl kernel.shmall=8388608 \
+  saplabs/hanaexpress:latest --passwords-url file:///hana/mounts/password.json --agree-to-sap-license 2>&1 | tail -1
+step "HANA arrancando"
+for i in $(seq 1 120); do sudo docker logs hxe 2>&1 | grep -q "Startup finished" && break; sleep 15; done
+sudo docker logs hxe 2>&1 | tail -3 > $W/hxe-tail.txt; step "HANA: $(tail -1 $W/hxe-tail.txt)"
+# destinos reales: SFTP y S3 (MinIO con Object Lock)
+sudo docker rm -f sftp minio >/dev/null 2>&1
+SP=$(python3 -c "import secrets;print(secrets.token_hex(8))"); echo $SP > $W/sftp.pw
+sudo docker run -d --name sftp -p 2222:22 -v /data/dest/sftp:/home/respaldos/hana atmoz/sftp respaldos:$SP:1001 2>&1 | tail -1
+MP=$(python3 -c "import secrets;print(secrets.token_hex(10))"); echo $MP > $W/minio.pw
+sudo docker run -d --name minio -p 9000:9000 -e MINIO_ROOT_USER=pisaadmin -e MINIO_ROOT_PASSWORD=$MP -v /data/dest/s3:/data quay.io/minio/minio server /data 2>&1 | tail -1
+sleep 8
+curl -sL https://dl.min.io/client/mc/release/linux-amd64/mc -o $W/mc && chmod +x $W/mc
+$W/mc alias set local http://localhost:9000 pisaadmin $MP >/dev/null
+$W/mc mb --with-lock local/hana-archivo 2>&1 | tail -1
+$W/mc retention set --default COMPLIANCE 1d local/hana-archivo 2>&1 | tail -1
+curl -s https://rclone.org/install.sh | sudo bash >/dev/null 2>&1; step "destinos listos; $(rclone version 2>/dev/null | head -1)"
+# datos de ejemplo tipo S/4HANA
+H="sudo docker exec hxe /usr/sap/HXE/HDB90/exe/hdbsql -i 90 -d HXE -u SYSTEM -p $HP -x -a"
+$H "CREATE SCHEMA SAPHANADB" 2>&1 | tail -1
+$H "CREATE COLUMN TABLE SAPHANADB.ACDOCA AS (SELECT GENERATED_PERIOD_START AS BELNR, RAND() AS HSL, 'MXN' AS RHCUR FROM SERIES_GENERATE_INTEGER(1,1,3000001))" 2>&1 | tail -1
+$H "CREATE COLUMN TABLE SAPHANADB.MSEG AS (SELECT GENERATED_PERIOD_START AS MBLNR, RAND() AS MENGE FROM SERIES_GENERATE_INTEGER(1,1,1500001))" 2>&1 | tail -1
+$H "CREATE COLUMN TABLE SAPHANADB.VBAP AS (SELECT GENERATED_PERIOD_START AS VBELN, RAND() AS NETWR FROM SERIES_GENERATE_INTEGER(1,1,800001))" 2>&1 | tail -1
+step "datos de ejemplo cargados"
+# API + UI
+export PISA_HANA_PW=$HP PISA_MINIO_PW=$MP PISA_SFTP_PW=$SP PISA_ROOT=$ROOT PISA_W=$W
+nohup python3 $ROOT/api/server.py > $W/api.log 2>&1 &
+sleep 2; curl -s localhost:8080/api/health | head -c 200
+# túnel gratis (sin cuenta)
+curl -sL https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64 -o $W/cloudflared && chmod +x $W/cloudflared
+nohup $W/cloudflared tunnel --url http://localhost:8080 --no-autoupdate > $W/tunnel.log 2>&1 &
+for i in $(seq 1 30); do U=$(grep -o 'https://[a-z0-9-]*\.trycloudflare\.com' $W/tunnel.log | head -1); [ -n "$U" ] && break; sleep 2; done
+echo "{\"api\":\"$U\",\"t\":\"$(date -u +%FT%TZ)\"}" > $W/endpoint.json
+step "listo: $U"
+# mantener vivo y re-publicar el estado
+while true; do sleep 120; cp $W/api.log $W/api-log.txt; publish $W/endpoint.json $W/api-log.txt $W/boot-log.txt; done

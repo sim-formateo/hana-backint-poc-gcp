@@ -1,0 +1,23 @@
+[
+ {
+  "u": "ana.torres",
+  "name": "Ana Torres",
+  "role": "admin",
+  "salt": "lGLivOOPvHFPXObdYyMqOQ==",
+  "hash": "fad086080c3643d824227d2c089c418aee1532ce6c13e730573e24fdd0e980bfe524bf36b1e19839e572ff10437a009e59ac803b6de9f0853fac76689bb406a2"
+ },
+ {
+  "u": "luis.paredes",
+  "name": "Luis Paredes",
+  "role": "op",
+  "salt": "/ELjl/SXVTvhkjN2M5IJrQ==",
+  "hash": "ea8657afb708cf868f8ef8214f95c46154794f65746f0de73d693150cbf84d21857d97cd220641b29b12b9cac215599eea3ed483c5483ed43cb5811afa1cc3c1"
+ },
+ {
+  "u": "marta.ruiz",
+  "name": "Marta Ruiz",
+  "role": "aud",
+  "salt": "KTvsS/XYPJ03PTzMbazpMQ==",
+  "hash": "906a02a9c37ed518e5397a44b9dbd7812d3f28ff3d1db2c910771fb762eac75202d0bbc76d6744ed4f49aa0949ace7dee22e709179e045da015653256a218191"
+ }
+]

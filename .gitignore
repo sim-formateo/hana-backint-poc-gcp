@@ -2,3 +2,4 @@ config.env
 *.json.key
 *.pem
 password.json
+*.pw
