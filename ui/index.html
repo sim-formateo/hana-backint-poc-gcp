@@ -1,91 +1,94 @@
 <!doctype html>
 <html lang="es"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>PISA Backup Console</title>
+<title>Consola de Respaldos SAP HANA</title>
 <style>
-:root{--bg:#0f172a;--card:#1e293b;--line:#334155;--tx:#e2e8f0;--mut:#94a3b8;--ok:#22c55e;--warn:#f59e0b;--bad:#ef4444;--acc:#3b82f6}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.4 -apple-system,system-ui,sans-serif;padding-bottom:84px}
-header{position:sticky;top:0;background:#0b1220;padding:12px 16px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;z-index:5}
-h1{font-size:17px;margin:0}.demo{background:#7c2d12;color:#fed7aa;font-size:11px;padding:3px 8px;border-radius:99px}
-main{padding:14px;max-width:760px;margin:auto}
-.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
-.card h2{font-size:13px;color:var(--mut);margin:0 0 8px;text-transform:uppercase;letter-spacing:.05em}
-.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.big{font-size:26px;font-weight:700}
-.sub{color:var(--mut);font-size:12px}.row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 0;border-top:1px solid var(--line)}.row:first-of-type{border-top:0}
-.pill{font-size:11px;padding:2px 8px;border-radius:99px;font-weight:600}.ok{background:#14532d;color:#86efac}.run{background:#1e3a8a;color:#93c5fd}.lock{background:#4c1d95;color:#ddd6fe}.bad{background:#7f1d1d;color:#fecaca}
-.bar{height:10px;background:#0b1220;border-radius:99px;overflow:hidden;margin:8px 0}.bar i{display:block;height:100%;background:linear-gradient(90deg,#3b82f6,#22c55e);width:0;transition:width .4s}
-button{background:var(--acc);color:#fff;border:0;border-radius:12px;padding:12px 16px;font-size:15px;font-weight:600;width:100%;margin-top:8px}
-button.sec{background:#334155}button:disabled{opacity:.5}
-select,input{background:#0b1220;color:var(--tx);border:1px solid var(--line);border-radius:10px;padding:10px;width:100%;font-size:15px;margin-top:4px}
-label{font-size:12px;color:var(--mut);display:block;margin-top:10px}
-nav{position:fixed;bottom:0;left:0;right:0;background:#0b1220;border-top:1px solid var(--line);display:flex;padding-bottom:env(safe-area-inset-bottom)}
-nav a{flex:1;text-align:center;padding:10px 2px;font-size:11px;color:var(--mut);text-decoration:none}nav a b{display:block;font-size:19px}nav a.on{color:#fff}
-section{display:none}section.on{display:block}
-.tl{display:flex;gap:4px;margin-top:6px}.tl span{flex:1;height:28px;border-radius:6px;background:#14532d}.tl span.m{background:#78350f}
-.switch{display:flex;justify-content:space-between;align-items:center}
-.tag{font-size:11px;color:var(--mut)}
+:root{--shell:#1d2d3e;--bg:#f5f6f7;--card:#fff;--line:#d9d9d9;--tx:#32363a;--mut:#6a6d70;--blue:#0a6ed1;--bluel:#e5f0fa;--ok:#107e3e;--okl:#e8f5ec;--warn:#e9730c;--warnl:#fdf0e3;--bad:#bb0000;--badl:#fde8e8;--pur:#5b3a9d;--purl:#efe9f9}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:14px/1.4 "72","Segoe UI",Helvetica,Arial,sans-serif}
+.shell{height:48px;background:var(--shell);color:#fff;display:flex;align-items:center;padding:0 14px;gap:12px;position:sticky;top:0;z-index:20}
+.shell b{font-weight:600;font-size:15px}.shell .sp{flex:1}.shell small{opacity:.7}
+.avatar{width:30px;height:30px;border-radius:50%;background:#0a6ed1;display:grid;place-items:center;font-size:12px;font-weight:700}
+.burger{background:none;border:0;color:#fff;font-size:20px;padding:0 4px;display:none}
+.layout{display:flex;min-height:calc(100vh - 48px)}
+aside{width:220px;background:#fff;border-right:1px solid var(--line);padding:8px 0;flex:none}
+aside a{display:block;padding:11px 18px;color:var(--tx);text-decoration:none;border-left:3px solid transparent;font-size:14px}
+aside a:hover{background:#f5f6f7}aside a.on{background:var(--bluel);border-left-color:var(--blue);color:var(--blue);font-weight:600}
+main{flex:1;padding:16px;min-width:0;max-width:1100px}
+h2.pt{font-size:20px;font-weight:400;margin:0 0 4px}.sub{color:var(--mut);font-size:12px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin:14px 0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:14px;margin-bottom:12px}
+.card h3{margin:0 0 10px;font-size:14px;font-weight:600}.tile .k{font-size:12px;color:var(--mut)}.tile .v{font-size:28px;font-weight:300;margin:4px 0}
+.badge{display:inline-block;font-size:12px;padding:1px 8px;border-radius:4px;border:1px solid;white-space:nowrap}
+.b-ok{color:var(--ok);background:var(--okl);border-color:#b5dfc3}.b-warn{color:var(--warn);background:var(--warnl);border-color:#f5d3ab}.b-bad{color:var(--bad);background:var(--badl);border-color:#f3b5b5}.b-info{color:var(--blue);background:var(--bluel);border-color:#b3d3f0}.b-lock{color:var(--pur);background:var(--purl);border-color:#d3c4ee}
+table{width:100%;border-collapse:collapse;font-size:13px}th{background:#f2f2f2;text-align:left;font-weight:600;padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}td{padding:8px 10px;border-bottom:1px solid #ececec;vertical-align:top}
+tr.click{cursor:pointer}tr.click:hover td{background:#f9fbfd}.tw{overflow-x:auto}
+button{font:inherit;border-radius:6px;border:1px solid var(--blue);background:var(--blue);color:#fff;padding:7px 14px;cursor:pointer}
+button.sec{background:#fff;color:var(--blue)}button.neg{background:#fff;color:var(--bad);border-color:var(--bad)}button:disabled{opacity:.45;cursor:not-allowed}
+.bar{height:8px;background:#e5e5e5;border-radius:4px;overflow:hidden;margin:8px 0}.bar i{display:block;height:100%;background:var(--blue);width:0;transition:width .3s}
+label{display:block;font-size:12px;color:var(--mut);margin:10px 0 3px}select,input{font:inherit;width:100%;padding:8px;border:1px solid #89919a;border-radius:6px;background:#fff}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}.toolbar{display:flex;gap:8px;align-items:center;margin-bottom:10px;flex-wrap:wrap}
+.steps{display:flex;gap:6px;margin-bottom:12px}.steps span{flex:1;padding:8px;border-bottom:3px solid var(--line);font-size:12px;color:var(--mut)}.steps span.on{border-color:var(--blue);color:var(--blue);font-weight:600}.steps span.dn{border-color:var(--ok);color:var(--ok)}
+.chk{display:flex;gap:8px;padding:6px 0;border-bottom:1px solid #f0f0f0}
+.login{max-width:380px;margin:12vh auto;padding:0 14px}.login .card{padding:22px}
+.ro{background:var(--warnl);border:1px solid #f5d3ab;border-radius:6px;padding:8px 12px;margin-bottom:12px;font-size:12px}
+.demo{background:var(--warnl);color:var(--warn);font-size:11px;padding:2px 8px;border-radius:10px;border:1px solid #f5d3ab}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.4);display:none;place-items:center;z-index:50;padding:14px}.modal.on{display:grid}.modal .card{max-width:520px;width:100%;max-height:85vh;overflow:auto}
+@media(max-width:760px){td,th{white-space:nowrap}.shell small:nth-of-type(2){display:none}.shell b{font-size:13px;white-space:nowrap}.burger{display:block}aside{position:fixed;top:48px;bottom:0;left:-240px;z-index:30;transition:left .2s}aside.open{left:0;box-shadow:2px 0 12px rgba(0,0,0,.3)}.two{grid-template-columns:1fr}main{padding:12px}}
 </style></head><body>
-<header><h1>PISA Backup Console <span class="sub">· HXE</span></h1><span class="demo">DEMO: datos simulados</span></header>
-<main>
-<section id="s-home" class="on">
- <div class="grid">
-  <div class="card"><h2>Estado</h2><div class="big" style="color:var(--ok)">Protegido</div><div class="sub" id="lastok"></div></div>
-  <div class="card"><h2>RPO actual</h2><div class="big">15 min</div><div class="sub">log backups cada 15 min</div></div>
-  <div class="card"><h2>Almacenado</h2><div class="big" id="gb">0</div><div class="sub">3 destinos</div></div>
-  <div class="card"><h2>Inmutable hasta</h2><div class="big">+30 d</div><div class="sub">candado de retención activo</div></div>
- </div>
- <div class="card" id="runcard"><h2>Respaldo en curso</h2><div id="runtxt" class="sub">Ninguno</div><div class="bar"><i id="runbar"></i></div><div id="runpct" class="sub"></div>
-  <button id="btnrun">Respaldar ahora (completo)</button></div>
- <div class="card"><h2>Últimos 14 días</h2><div class="tl" id="tl"></div><div class="sub" style="margin-top:6px">verde: respaldo verificado · ámbar: advertencia</div></div>
-</section>
-<section id="s-back"><div class="card"><h2>Historial y versiones</h2><div id="list"></div></div></section>
-<section id="s-sched"><div class="card"><h2>Programación</h2><div id="sched"></div></div>
- <div class="card"><h2>Política (reglas)</h2>
-  <label>Retención diaria</label><select><option>7 días</option><option selected>14 días</option><option>30 días</option></select>
-  <label>Retención semanal</label><select><option>4 semanas</option><option selected>8 semanas</option></select>
-  <label>Retención mensual</label><select><option>6 meses</option><option selected>12 meses</option><option>7 años</option></select>
-  <label>Granularidad</label><select><option selected>Sistema completo (SYSTEMDB + tenant)</option><option>Solo tenant</option><option>Por esquema/tabla (exportación)</option></select>
-  <div class="row switch"><span>Inmutable (Object Retention Lock)</span><b class="pill lock">Activo</b></div>
-  <div class="row switch"><span>Cifrado con llave propia (KMS)</span><b class="pill lock">Activo</b></div>
-  <div class="row switch"><span>Verificar integridad tras cada respaldo</span><b class="pill ok">Sí</b></div>
-  <button class="sec" onclick="alert('Demo: en modo real esto guarda la política en la API.')">Guardar política</button></div></section>
-<section id="s-dest"><div class="card"><h2>Destinos</h2><div id="dest"></div>
- <button class="sec" onclick="addDest()">+ Agregar destino (SFTP, OneDrive, S3...)</button></div></section>
-<section id="s-rest">
- <div class="card"><h2>Restaurar</h2>
-  <label>Versión</label><select id="rv"></select>
-  <label>Modo</label><select><option>Ambiente de prueba (VM aparte, no toca productivo)</option><option>Productivo (requiere aprobación doble)</option></select>
-  <label>Punto en el tiempo</label><input type="datetime-local" id="pit">
-  <div class="sub" style="margin-top:8px">Antes de restaurar se valida el checksum y el candado de inmutabilidad.</div>
-  <button id="btnrest">Validar y restaurar</button>
-  <div class="bar"><i id="rbar"></i></div><div class="sub" id="rtxt"></div></div>
- <div class="card"><h2>Ambiente restaurado</h2><div class="row"><span>VM hxe-restore-01</span><b class="pill run" id="vmst">Apagada</b></div>
-  <div class="sub">Escritorio gráfico en el navegador para validar el ERP, red y rutas (fase 3).</div>
-  <button class="sec" onclick="alert('Fase 3: abre escritorio gráfico (noVNC) de la VM restaurada.')">Abrir escritorio</button></div>
-</section>
-</main>
-<nav><a href="#home" class="on"><b>◉</b>Resumen</a><a href="#back"><b>🗂</b>Respaldos</a><a href="#sched"><b>⏱</b>Política</a><a href="#dest"><b>☁</b>Destinos</a><a href="#rest"><b>↺</b>Restaurar</a></nav>
+<div id="app"></div>
+<div class="modal" id="modal"><div class="card" id="mbody"></div></div>
 <script>
-const $=id=>document.getElementById(id);
-const now=Date.now(),H=36e5;
-let backups=[],id=2800;
-for(let i=0;i<9;i++){const t=now-i*H*24*(i<2?1:1.5);backups.push({id:id-i,t,type:i%7==0?'Completo':i%2?'Incremental':'Diferencial',gb:+(48+i*.6).toFixed(1),dur:12+i,ok:i!=4,dests:['Google Cloud Storage','SFTP oficina','S3 archivo']})}
-function fmt(t){return new Date(t).toLocaleString('es-MX',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'})}
-function render(){
- $('lastok').textContent='Último verificado: '+fmt(backups[0].t);
- $('gb').textContent=backups.reduce((a,b)=>a+b.gb,0).toFixed(0)+' GB';
- $('list').innerHTML=backups.map(b=>`<div class="row"><div><b>#${b.id} · ${b.type}</b><div class="sub">${fmt(b.t)} · ${b.gb} GB · ${b.dur} min</div><div class="tag">${b.dests.join(' · ')}</div></div><div style="text-align:right"><span class="pill ${b.ok?'ok':'bad'}">${b.ok?'Íntegro':'Advertencia'}</span><br><span class="pill lock">🔒 30 d</span></div></div>`).join('');
- $('rv').innerHTML=backups.map(b=>`<option>#${b.id} · ${b.type} · ${fmt(b.t)}</option>`).join('');
-}
-$('tl').innerHTML=Array.from({length:14},(_,i)=>`<span class="${i==9?'m':''}"></span>`).join('');
-$('sched').innerHTML=[['Completo','Domingo 02:00'],['Diferencial','Lun-Sáb 02:00'],['Log (continuo)','Cada 15 min']].map(x=>`<div class="row"><div><b>${x[0]}</b><div class="sub">${x[1]}</div></div><span class="pill ok">Activo</span></div>`).join('');
-let dests=[['Google Cloud Storage','Principal · multi-región US · 🔒 retención 30 d','ok'],['SFTP oficina','Copia local · rclone sftp','ok'],['S3 archivo','Archivo largo plazo · clase fría','ok']];
-function rd(){ $('dest').innerHTML=dests.map(d=>`<div class="row"><div><b>${d[0]}</b><div class="sub">${d[1]}</div></div><span class="pill ${d[2]}">${d[2]=='ok'?'Conectado':'Nuevo'}</span></div>`).join('')}
-function addDest(){const n=prompt('Tipo de destino (SFTP, OneDrive, S3, FTP, Azure...)');if(n){dests.push([n,'Pendiente de credenciales (demo)','run']);rd()}}
-function sim(bar,txt,pct,label,done,btn){let p=0;btn.disabled=true;const iv=setInterval(()=>{p=Math.min(100,p+Math.random()*7+2);bar.style.width=p+'%';pct.textContent=label(p);if(p>=100){clearInterval(iv);btn.disabled=false;done()}},350)}
-$('btnrun').onclick=()=>{$('runtxt').textContent='BACKUP DATA USING BACKINT · SYSTEMDB + HXE · 4 canales';
- sim($('runbar'),0,$('runpct'),p=>`${p.toFixed(0)}% · ${(p/100*52).toFixed(1)} GB de 52 GB → Google Cloud Storage`,()=>{backups.unshift({id:++id,t:Date.now(),type:'Completo',gb:52,dur:14,ok:true,dests:['Google Cloud Storage','SFTP oficina','S3 archivo']});$('runtxt').textContent='Completado y verificado (checksum OK)';render()},$('btnrun'))};
-$('btnrest').onclick=()=>{$('vmst').textContent='Encendiendo';sim($('rbar'),0,$('rtxt'),p=>p<30?`Validando checksum e inmutabilidad… ${p.toFixed(0)}%`:p<90?`RECOVER DATA en ambiente de prueba… ${p.toFixed(0)}%`:`Arrancando VM y servicios… ${p.toFixed(0)}%`,()=>{$('vmst').textContent='Encendida';$('rtxt').textContent='Restauración de prueba completa: base consistente.'},$('btnrest'))};
-function nav(){const h=(location.hash||'#home').slice(1);document.querySelectorAll('section').forEach(s=>s.classList.toggle('on',s.id=='s-'+h));document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('on',a.hash=='#'+h))}
-addEventListener('hashchange',nav);nav();render();rd();
+const $=s=>document.querySelector(s);
+const ROLES={admin:{n:'Administrador',p:['run','restore_test','restore_prod_req','approve','policy','dest','users','audit','view']},op:{n:'Operador',p:['run','restore_test','restore_prod_req','view']},aud:{n:'Auditor',p:['audit','view']}};
+const USERS=[{u:'ana.torres',name:'Ana Torres',role:'admin'},{u:'luis.paredes',name:'Luis Paredes',role:'op'},{u:'marta.ruiz',name:'Marta Ruiz',role:'aud'}];
+const can=p=>S.user&&ROLES[S.user.role].p.includes(p);
+const D=86400e3,now=Date.now();
+const load=()=>{try{return JSON.parse(localStorage.getItem('pisa_bk')||'null')}catch(e){return null}};
+let S=load()||{user:null,page:'home',audit:[],approvals:[],nextId:2812,
+ backups:Array.from({length:11},(_,i)=>({id:2811-i,t:now-i*D*(i<3?1:1.6)-3600e3,type:i%7==0?'Completo':i%2?'Incremental':'Diferencial',db:'S4H (SYSTEMDB + tenant S4H)',gb:+(118-i*1.4).toFixed(1),min:22+i,ok:i!=5,dests:['GCS','SFTP','S3'],until:now-i*D*(i<3?1:1.6)+30*D})),
+ dests:[{n:'Google Cloud Storage',t:'Principal',loc:'gs://pisa-hana-backups (US multi-región)',st:'Conectado',lock:'Retención 30 d bloqueada'},{n:'SFTP oficina',t:'Copia secundaria',loc:'sftp://respaldos.pisa.local:22/hana',st:'Conectado',lock:'Sin candado (copia fuera de línea)'},{n:'Amazon S3 archivo',t:'Archivo largo plazo',loc:'s3://pisa-hana-archivo (clase fría)',st:'Conectado',lock:'Object Lock 90 d'}],
+ pol:{d:'14 días',w:'8 semanas',m:'12 meses',g:'Sistema completo',lock:true,kms:true,ver:true}};
+const save=()=>localStorage.setItem('pisa_bk',JSON.stringify(S));
+const logA=(a)=>{S.audit.unshift({t:Date.now(),u:S.user?S.user.name:'-',a});save()};
+const f=t=>new Date(t).toLocaleString('es-MX',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'});
+const badge=(c,t)=>`<span class="badge b-${c}">${t}</span>`;
+const NAV=[['home','Resumen'],['back','Respaldos'],['sched','Programación y política'],['dest','Destinos'],['rest','Restaurar y validar'],['sys','Sistema S/4HANA'],['users','Usuarios y roles','users'],['audit','Auditoría','audit']];
+const TABLES=[['ACDOCA','Partidas contables (Universal Journal)',41.2],['MSEG','Documentos de material',18.6],['BKPF/BSEG','Cabecera y posiciones FI',12.4],['VBAP/VBAK','Pedidos de venta',9.1],['MARA/MARC','Maestro de materiales',3.8],['Otros','Resto de tablas del esquema SAPHANADB',32.9]];
+let job=null;
+function login(){$('#app').innerHTML=`<div class="login"><div class="card"><h2 class="pt">Consola de Respaldos</h2><div class="sub">SAP HANA · S/4HANA · Google Cloud</div><label>Usuario</label><select id="lu">${USERS.map(u=>`<option value="${u.u}">${u.name} · ${ROLES[u.role].n}</option>`).join('')}</select><label>Contraseña</label><input type="password" value="demo" disabled><div style="margin-top:14px"><button onclick="doLogin()" style="width:100%">Iniciar sesión</button></div><p class="sub" style="margin-top:12px"><span class="demo">DEMO</span> Roles simulados en el navegador; no es seguridad real. En producción el acceso es con SSO de Google/IAP.</p></div></div>`}
+function doLogin(){S.user=USERS.find(u=>u.u==$('#lu').value);S.page='home';logA('Inicio de sesión');shell()}
+function logout(){logA('Cierre de sesión');S.user=null;save();login()}
+function shell(){const nav=NAV.filter(n=>!n[2]||can(n[2]));$('#app').innerHTML=`<div class="shell"><button class="burger" onclick="document.querySelector('aside').classList.toggle('open')">☰</button><b>Respaldos SAP HANA</b><small>· S4H</small><span class="demo">DEMO</span><span class="sp"></span><small>${S.user.name} · ${ROLES[S.user.role].n}</small><div class="avatar" title="Cerrar sesión" onclick="logout()" style="cursor:pointer">${S.user.name.split(' ').map(x=>x[0]).join('')}</div></div><div class="layout"><aside>${nav.map(n=>`<a href="#" class="${S.page==n[0]?'on':''}" onclick="go('${n[0]}');return false">${n[1]}</a>`).join('')}</aside><main id="main"></main></div>`;view()}
+function go(p){S.page=p;save();document.querySelector('aside').classList.remove('open');shell()}
+function ro(){return can('run')?'':`<div class="ro">Tu rol (${ROLES[S.user.role].n}) es de solo lectura.</div>`}
+const V={
+home(){const l=S.backups[0],tot=S.backups.reduce((a,b)=>a+b.gb,0);return `<h2 class="pt">Resumen</h2><div class="sub">Sistema S4H · último respaldo verificado ${f(l.t)}</div>
+<div class="tiles"><div class="card tile"><div class="k">Estado de protección</div><div class="v" style="color:var(--ok)">Protegido</div>${badge('ok','RPO 15 min')}</div><div class="card tile"><div class="k">Respaldos retenidos</div><div class="v">${S.backups.length}</div><div class="sub">${tot.toFixed(0)} GB en 3 destinos</div></div><div class="card tile"><div class="k">Integridad</div><div class="v">${S.backups.filter(b=>b.ok).length}/${S.backups.length}</div><div class="sub">verificados con checksum</div></div><div class="card tile"><div class="k">Inmutable hasta</div><div class="v" style="font-size:22px">${new Date(l.until).toLocaleDateString('es-MX',{day:'2-digit',month:'short'})}</div>${badge('lock','Candado activo')}</div></div>
+<div class="card"><h3>Respaldo en curso</h3>${job?`<div>${job.txt}</div><div class="bar"><i style="width:${job.p}%"></i></div><div class="sub">${job.p.toFixed(0)}% · ${(job.p/100*118).toFixed(1)} de 118 GB · ${job.stage}</div>`:'<div class="sub">Ningún respaldo en ejecución. Próximo programado: hoy 23:00 (completo).</div>'}<div class="toolbar" style="margin-top:10px"><button ${can('run')&&!job?'':'disabled'} onclick="runBackup()">Respaldar ahora</button></div></div>
+<div class="card"><h3>Últimos respaldos</h3>${tbl(S.backups.slice(0,4))}</div>`},
+back(){return `<h2 class="pt">Respaldos</h2><div class="sub">Historial, versiones y estado de integridad</div><div class="card" style="margin-top:12px">${tbl(S.backups,true)}</div>`},
+sched(){const p=S.pol,ed=can('policy');const sel=(k,o)=>`<select ${ed?'':'disabled'} onchange="S.pol.${k}=this.value;save()">${o.map(x=>`<option ${p[k]==x?'selected':''}>${x}</option>`).join('')}</select>`;return `<h2 class="pt">Programación y política</h2>${ed?'':'<div class="ro">Solo un Administrador puede cambiar la política.</div>'}<div class="card"><h3>Trabajos programados</h3><div class="tw"><table><tr><th>Trabajo</th><th>Frecuencia</th><th>Destinos</th><th>Estado</th></tr><tr><td>Respaldo completo</td><td>Domingo 23:00</td><td>GCS, SFTP, S3</td><td>${badge('ok','Activo')}</td></tr><tr><td>Diferencial</td><td>Lun a Sáb 23:00</td><td>GCS, SFTP</td><td>${badge('ok','Activo')}</td></tr><tr><td>Log (continuo)</td><td>Cada 15 min</td><td>GCS</td><td>${badge('ok','Activo')}</td></tr><tr><td>Restauración de prueba</td><td>Primer domingo del mes</td><td>Ambiente de prueba</td><td>${badge('ok','Activo')}</td></tr></table></div></div>
+<div class="card"><h3>Política de retención y granularidad</h3><div class="two"><div><label>Diario</label>${sel('d',['7 días','14 días','30 días'])}<label>Semanal</label>${sel('w',['4 semanas','8 semanas'])}<label>Mensual</label>${sel('m',['6 meses','12 meses','7 años'])}</div><div><label>Granularidad</label>${sel('g',['Sistema completo','Solo tenant','Esquema o tabla (exportación)'])}<label>Inmutabilidad (Object Retention Lock)</label>${badge('lock',S.pol.lock?'Activa':'Inactiva')}<label>Cifrado con llave propia (KMS)</label>${badge('lock',S.pol.kms?'Activo':'Inactivo')}</div></div></div>`},
+dest(){return `<h2 class="pt">Destinos</h2><div class="sub">A dónde van los respaldos</div><div class="card" style="margin-top:12px"><div class="tw"><table><tr><th>Destino</th><th>Rol</th><th>Ubicación</th><th>Inmutabilidad</th><th>Estado</th><th></th></tr>${S.dests.map((d,i)=>`<tr><td><b>${d.n}</b></td><td>${d.t}</td><td>${d.loc}</td><td>${d.lock}</td><td>${badge(d.st=='Conectado'?'ok':'warn',d.st)}</td><td>${can('dest')?`<button class="sec" onclick="testDest(${i})">Probar</button>`:''}</td></tr>`).join('')}</table></div><div class="toolbar" style="margin-top:10px"><button class="sec" ${can('dest')?'':'disabled'} onclick="addDest()">Agregar destino</button></div><div class="sub">Tipos soportados por el diseño: SFTP/FTP, Amazon S3, Google Cloud Storage, OneDrive y otros vía rclone.</div></div>`},
+rest(){const r=S.rest||{s:1};const bk=S.backups.filter(b=>b.ok);return `<h2 class="pt">Restaurar y validar</h2><div class="steps"><span class="${r.s>1?'dn':'on'}">1 Seleccionar</span><span class="${r.s==2?'on':r.s>2?'dn':''}">2 Validar</span><span class="${r.s>=3?'on':''}">3 Ejecutar</span></div>
+<div class="card">${r.s==1?`<label>Versión</label><select id="rv">${bk.map(b=>`<option value="${b.id}">#${b.id} · ${b.type} · ${f(b.t)} · ${b.gb} GB</option>`).join('')}</select><label>Destino de la restauración</label><select id="rm"><option value="test">Ambiente de prueba (VM aparte, no toca productivo)</option><option value="prod">Productivo (requiere aprobación de un Administrador)</option></select><div class="toolbar" style="margin-top:12px"><button onclick="restStart()" ${can('restore_test')?'':'disabled'}>Continuar</button></div>`:''}
+${r.s==2?`<h3>Validaciones previas</h3>${['Checksum SHA-256 de los archivos','Candado de inmutabilidad vigente','Catálogo de respaldos consistente','Espacio libre en el destino','Versión de HANA compatible'].map((x,i)=>`<div class="chk"><span>${r.v>i?'✔':'…'}</span><span>${x}</span></div>`).join('')}<div class="bar"><i style="width:${(r.v||0)*20}%"></i></div>`:''}
+${r.s==3?`<h3>${r.mode=='prod'?'Solicitud enviada':'Restauración en ambiente de prueba'}</h3>${r.mode=='prod'?`<div>Se pidió aprobación a un Administrador para restaurar #${r.id} en productivo. No se hizo ningún cambio.</div>`:`<div class="bar"><i style="width:${r.p||0}%"></i></div><div class="sub">${(r.p||0).toFixed(0)}% · ${r.stage||''}</div>`}<div class="toolbar" style="margin-top:10px"><button class="sec" onclick="S.rest=null;save();view()">Nueva restauración</button></div>`:''}</div>
+<div class="card"><h3>Ambiente de prueba restaurado (S/4HANA)</h3><div class="tw"><table><tr><th>Verificación</th><th>Estado</th></tr>${[['Base HANA S4H en línea','ok'],['Launchpad Fiori responde','ok'],['Destinos RFC y rutas (SM59, SICF)','ok'],['Certificados y trust (STRUST)','warn'],['Jobs y colas (SM37, SMQ1)','ok']].map(x=>`<tr><td>${x[0]}</td><td>${x[1]=='ok'?badge('ok','Correcto'):badge('warn','Revisar')}</td></tr>`).join('')}</table></div><div class="sub" style="margin-top:6px">Datos de ejemplo. En la fase 3 esto se llena con comprobaciones reales y un escritorio gráfico de la VM.</div></div>
+${S.approvals.length?`<div class="card"><h3>Aprobaciones pendientes</h3><div class="tw"><table><tr><th>Solicitud</th><th>Por</th><th>Estado</th><th></th></tr>${S.approvals.map((a,i)=>`<tr><td>Restaurar #${a.id} en productivo</td><td>${a.by}</td><td>${badge(a.st=='Pendiente'?'warn':a.st=='Aprobada'?'ok':'bad',a.st)}</td><td>${a.st=='Pendiente'&&can('approve')?`<button onclick="appr(${i},1)">Aprobar</button> <button class="neg" onclick="appr(${i},0)">Rechazar</button>`:''}</td></tr>`).join('')}</table></div></div>`:''}`},
+sys(){return `<h2 class="pt">Sistema S/4HANA</h2><div class="sub">Datos de ejemplo (mock)</div><div class="two" style="margin-top:12px"><div class="card"><h3>Paisaje</h3><div class="tw"><table><tr><td>SID</td><td>S4H</td></tr><tr><td>Producto</td><td>SAP S/4HANA (ejemplo)</td></tr><tr><td>Base</td><td>SAP HANA 2.0 · SYSTEMDB + tenant S4H</td></tr><tr><td>Esquema</td><td>SAPHANADB</td></tr><tr><td>Mandantes</td><td>100 (productivo), 200 (calidad)</td></tr><tr><td>Tamaño de datos</td><td>118 GB</td></tr></table></div></div><div class="card"><h3>Qué se respalda</h3><div class="tw"><table><tr><td>Volumen de datos</td><td>${badge('ok','Backint')}</td></tr><tr><td>Volumen de log</td><td>${badge('ok','Backint cada 15 min')}</td></tr><tr><td>Catálogo de respaldos</td><td>${badge('ok','Backint')}</td></tr><tr><td>Archivos de transporte y perfiles</td><td>${badge('warn','Fuera de alcance de Backint')}</td></tr></table></div></div></div><div class="card"><h3>Tablas principales (granularidad)</h3><div class="tw"><table><tr><th>Objeto</th><th>Descripción</th><th>Tamaño</th></tr>${TABLES.map(t=>`<tr><td>${t[0]}</td><td>${t[1]}</td><td>${t[2]} GB</td></tr>`).join('')}</table></div></div>`},
+users(){return `<h2 class="pt">Usuarios y roles</h2><div class="card" style="margin-top:12px"><div class="tw"><table><tr><th>Usuario</th><th>Nombre</th><th>Rol</th></tr>${USERS.map(u=>`<tr><td>${u.u}</td><td>${u.name}</td><td>${badge('info',ROLES[u.role].n)}</td></tr>`).join('')}</table></div></div><div class="card"><h3>Permisos por rol</h3><div class="tw"><table><tr><th>Acción</th><th>Admin</th><th>Operador</th><th>Auditor</th></tr>${[['Ver estado y respaldos','view'],['Respaldar ahora','run'],['Restaurar en ambiente de prueba','restore_test'],['Pedir restauración en productivo','restore_prod_req'],['Aprobar restauración productiva','approve'],['Cambiar política','policy'],['Gestionar destinos','dest'],['Ver auditoría','audit']].map(a=>`<tr><td>${a[0]}</td>${['admin','op','aud'].map(r=>`<td>${ROLES[r].p.includes(a[1])?'✔':'—'}</td>`).join('')}</tr>`).join('')}</table></div></div>`},
+audit(){return `<h2 class="pt">Auditoría</h2><div class="card" style="margin-top:12px"><div class="tw"><table><tr><th>Fecha</th><th>Usuario</th><th>Acción</th></tr>${S.audit.map(a=>`<tr><td>${f(a.t)}</td><td>${a.u}</td><td>${a.a}</td></tr>`).join('')||'<tr><td colspan=3>Sin eventos</td></tr>'}</table></div></div>`}};
+function tbl(arr,click){return `<div class="tw"><table><tr><th>ID</th><th>Tipo</th><th>Inicio</th><th>Tamaño</th><th>Duración</th><th>Integridad</th><th>Inmutable</th></tr>${arr.map(b=>`<tr class="${click?'click':''}" ${click?`onclick="detail(${b.id})"`:''}><td>#${b.id}</td><td>${b.type}</td><td>${f(b.t)}</td><td>${b.gb} GB</td><td>${b.min} min</td><td>${b.ok?badge('ok','Íntegro'):badge('warn','Advertencia')}</td><td>${badge('lock','hasta '+new Date(b.until).toLocaleDateString('es-MX',{day:'2-digit',month:'short'}))}</td></tr>`).join('')}</table></div>`}
+function detail(id){const b=S.backups.find(x=>x.id==id);$('#mbody').innerHTML=`<h3>Respaldo #${b.id} · ${b.type}</h3><div class="tw"><table><tr><td>Sistema</td><td>${b.db}</td></tr><tr><td>Inicio</td><td>${f(b.t)}</td></tr><tr><td>Tamaño / duración</td><td>${b.gb} GB · ${b.min} min</td></tr><tr><td>Destinos</td><td>${b.dests.join(', ')}</td></tr><tr><td>Contenido</td><td>Datos, log y catálogo</td></tr><tr><td>Checksum</td><td>${b.ok?badge('ok','Verificado'):badge('warn','Diferencia detectada, revisar')}</td></tr><tr><td>Inmutable hasta</td><td>${f(b.until)}</td></tr></table></div><div class="toolbar" style="margin-top:12px"><button class="sec" onclick="document.getElementById('modal').classList.remove('on')">Cerrar</button></div>`;$('#modal').classList.add('on')}
+function view(){$('#main').innerHTML=V[S.page]();}
+function runBackup(){logA('Respaldo completo iniciado');job={p:0,txt:'BACKUP DATA USING BACKINT · SYSTEMDB + S4H · 4 canales',stage:'Enviando a Google Cloud Storage'};view();const iv=setInterval(()=>{job.p=Math.min(100,job.p+Math.random()*6+2);job.stage=job.p<80?'Enviando a Google Cloud Storage':job.p<95?'Copiando a SFTP y S3':'Verificando checksum';if(job.p>=100){clearInterval(iv);S.backups.unshift({id:S.nextId++,t:Date.now(),type:'Completo',db:'S4H (SYSTEMDB + tenant S4H)',gb:118,min:21,ok:true,dests:['GCS','SFTP','S3'],until:Date.now()+30*D});job=null;logA('Respaldo completo terminado y verificado')}if(S.page=='home'||S.page=='back')view()},350)}
+function restStart(){const id=+$('#rv').value,mode=$('#rm').value;if(mode=='prod'){if(!can('restore_prod_req')){return}S.approvals.unshift({id,by:S.user.name,st:'Pendiente'});S.rest={s:3,mode,id};logA('Solicitud de restauración productiva #'+id);save();return view()}
+S.rest={s:2,id,mode,v:0};logA('Restauración de prueba #'+id+' iniciada');view();const iv=setInterval(()=>{S.rest.v++;if(S.rest.v>=5){clearInterval(iv);S.rest={s:3,id,mode,p:0,stage:'RECOVER DATA en ambiente de prueba'};const j=setInterval(()=>{S.rest.p=Math.min(100,S.rest.p+Math.random()*8+3);S.rest.stage=S.rest.p<85?'RECOVER DATA en ambiente de prueba':'Arrancando VM y servicios';if(S.rest.p>=100){clearInterval(j);S.rest.stage='Completada: base consistente';logA('Restauración de prueba completada')}if(S.page=='rest')view()},350)}if(S.page=='rest')view()},500)}
+function appr(i,ok){S.approvals[i].st=ok?'Aprobada':'Rechazada';logA((ok?'Aprobó':'Rechazó')+' restauración productiva #'+S.approvals[i].id);save();view()}
+function addDest(){const n=prompt('Tipo de destino (SFTP, S3, OneDrive...)');if(n){S.dests.push({n,t:'Nuevo',loc:'Pendiente de configurar',st:'Sin probar',lock:'—'});logA('Destino agregado: '+n);view()}}
+function testDest(i){S.dests[i].st='Conectado';logA('Prueba de conexión: '+S.dests[i].n);view()}
+$('#modal').onclick=e=>{if(e.target.id=='modal')$('#modal').classList.remove('on')};
+const q=new URLSearchParams(location.search);if(q.get('as')){S.user=USERS[+q.get('as')];S.page=q.get('p')||'home'}
+S.user?shell():login();
 </script></body></html>
