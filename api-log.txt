@@ -17,3 +17,14 @@ Traceback (most recent call last):
     with open(path, "rb") as f:
          ^^^^^^^^^^^^^^^^
 PermissionError: [Errno 13] Permission denied: '/tmp/data/hxe/backup/pisa_20261209_194622_databackup_0_1'
+Traceback (most recent call last):
+  File "/workspaces/hana-backint-poc-gcp/api/server.py", line 218, in <module>
+    ThreadingHTTPServer(("0.0.0.0", 8080), H).serve_forever()
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/codespace/.python/current/lib/python3.12/socketserver.py", line 457, in __init__
+    self.server_bind()
+  File "/home/codespace/.python/current/lib/python3.12/http/server.py", line 136, in server_bind
+    socketserver.TCPServer.server_bind(self)
+  File "/home/codespace/.python/current/lib/python3.12/socketserver.py", line 473, in server_bind
+    self.socket.bind(self.server_address)
+OSError: [Errno 98] Address already in use
