@@ -6,3 +6,4 @@ docker.io/saplabs/hanaexpress:latest
 Run 'docker run --help' for more information
 [19:34:53] HANA arrancando
 [19:36:23] inicio
+[19:36:24] descargando HANA Express (grande, 10-20 min)
