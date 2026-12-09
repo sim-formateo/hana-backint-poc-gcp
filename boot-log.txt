@@ -1,3 +1,7 @@
 [19:33:50] inicio
 remote: 
 [19:34:07] descargando HANA Express (grande, 10-20 min)
+Status: Downloaded newer image for saplabs/hanaexpress:latest
+docker.io/saplabs/hanaexpress:latest
+Run 'docker run --help' for more information
+[19:34:53] HANA arrancando
