@@ -370,3 +370,4 @@ docker.io/saplabs/hanaexpress:latest
 44e6b0c589975fbf4f8b80fbecd52eda7df12c2d133f253b5cf014ad976f3df2
 9c510117cd74f2a8a2aa5d170b0b2a70c1ad399a96324e08694638c4f25c6324
 [22:46:48] destinos listos; rclone v1.76.1
+[22:46:55] datos de ejemplo cargados
