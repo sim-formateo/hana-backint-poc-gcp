@@ -44,11 +44,11 @@ def sql(q):
 
 def r_sftp():
     _, o = sh(f"rclone obscure {SP}")
-    return f":sftp,host=localhost,port=2222,user=respaldos,pass={o.strip()}:"
+    return f":sftp,host=localhost,port=2223,user=respaldos,pass={o.strip()}:hana"
 
 
 def r_s3():
-    return f":s3,provider=Minio,endpoint=http://localhost:9000,access_key_id=pisaadmin,secret_access_key={MP}:hana-archivo"
+    return f":s3,provider=Minio,endpoint='http://localhost:9000',access_key_id=pisaadmin,secret_access_key={MP}:hana-archivo"
 
 
 def sha(path):
@@ -77,7 +77,7 @@ def do_backup(user):
     out = {}
 
     def run():
-        out["r"] = sql(f"BACKUP DATA FOR HXE USING FILE ('/hana/mounts/backup/{name}')")
+        out["r"] = sql(f"BACKUP DATA USING FILE ('/hana/mounts/backup/{name}')")
         done.set()
     threading.Thread(target=run, daemon=True).start()
     while not done.wait(1):
@@ -131,7 +131,7 @@ def state_for(u):
     p = ROLES[u["role"]]
     d = {"user": {"name": u["name"], "role": u["role"], "perms": p}, "job": JOB, "backups": STATE["backups"],
          "approvals": STATE["approvals"], "system": {"sid": "HXE", "tenant": "HXE", "mb": db_size_mb()},
-         "dests": [{"n": "SFTP", "loc": "sftp://localhost:2222 (contenedor en el Codespace)", "lock": "Sin candado"},
+         "dests": [{"n": "SFTP", "loc": "sftp://localhost:2223 (contenedor en el Codespace)", "lock": "Sin candado"},
                    {"n": "Amazon S3 compatible (MinIO)", "loc": "s3://hana-archivo", "lock": "Object Lock COMPLIANCE 1 día"}]}
     if "audit" in p:
         d["audit"] = STATE["audit"][:100]

@@ -36,16 +36,19 @@ step "HANA arrancando"
 for i in $(seq 1 120); do sudo docker logs hxe 2>&1 | grep -q "Startup finished" && break; sleep 15; done
 rm -f /tmp/data/hxe/password.json; sudo docker logs hxe 2>&1 | tail -3 > $W/hxe-tail.txt; step "HANA: $(tail -1 $W/hxe-tail.txt)"
 # destinos reales: SFTP y S3 (MinIO con Object Lock)
-sudo docker rm -f sftp minio >/dev/null 2>&1
+sudo docker rm -f sftp minio s3 >/dev/null 2>&1
 SP=$(python3 -c "import secrets;print(secrets.token_hex(8))"); echo $SP > $W/sftp.pw
-sudo docker run -d --name sftp -p 2222:22 -v /tmp/data/dest/sftp:/home/respaldos/hana atmoz/sftp respaldos:$SP:1001 2>&1 | tail -1
+sudo docker run -d --name sftp -p 2223:22 -v /tmp/data/dest/sftp:/home/respaldos/hana atmoz/sftp respaldos:$SP:1001 2>&1 | tail -1
 MP=$(python3 -c "import secrets;print(secrets.token_hex(10))"); echo $MP > $W/minio.pw
-sudo docker run -d --name minio -p 9000:9000 -e MINIO_ROOT_USER=pisaadmin -e MINIO_ROOT_PASSWORD=$MP -v /tmp/data/dest/s3:/tmp/data quay.io/minio/minio server /tmp/data 2>&1 | tail -1
+sudo docker run -d --name s3 -p 9000:9000 -e RUSTFS_ACCESS_KEY=pisaadmin -e RUSTFS_SECRET_KEY=$MP -v /tmp/data/dest/s3:/data rustfs/rustfs:latest /data 2>&1 | tail -1
 sleep 8
-curl -sL https://dl.min.io/client/mc/release/linux-amd64/mc -o $W/mc && chmod +x $W/mc
-$W/mc alias set local http://localhost:9000 pisaadmin $MP >/dev/null
-$W/mc mb --with-lock local/hana-archivo 2>&1 | tail -1
-$W/mc retention set --default COMPLIANCE 1d local/hana-archivo 2>&1 | tail -1
+pip install -q boto3 >/dev/null 2>&1; sleep 5
+python3 - <<EOF
+import boto3
+s=boto3.client('s3',endpoint_url='http://localhost:9000',aws_access_key_id='pisaadmin',aws_secret_access_key='$MP',region_name='us-east-1')
+s.create_bucket(Bucket='hana-archivo',ObjectLockEnabledForBucket=True)
+s.put_object_lock_configuration(Bucket='hana-archivo',ObjectLockConfiguration={'ObjectLockEnabled':'Enabled','Rule':{'DefaultRetention':{'Mode':'COMPLIANCE','Days':1}}})
+EOF
 curl -s https://rclone.org/install.sh | sudo bash >/dev/null 2>&1; step "destinos listos; $(rclone version 2>/dev/null | head -1)"
 # datos de ejemplo tipo S/4HANA
 H="sudo docker exec hxe /usr/sap/HXE/HDB90/exe/hdbsql -i 90 -d HXE -u SYSTEM -p $HP -x -a"
@@ -56,7 +59,7 @@ $H "CREATE COLUMN TABLE SAPHANADB.VBAP AS (SELECT GENERATED_PERIOD_START AS VBEL
 step "datos de ejemplo cargados"
 # API + UI
 export PISA_HANA_PW=$HP PISA_MINIO_PW=$MP PISA_SFTP_PW=$SP PISA_ROOT=$ROOT PISA_W=$W
-nohup python3 $ROOT/api/server.py > $W/api.log 2>&1 &
+nohup sudo -E python3 $ROOT/api/server.py > $W/api.log 2>&1 &
 sleep 2; curl -s localhost:8080/api/health | head -c 200
 # túnel gratis (sin cuenta)
 curl -sL https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64 -o $W/cloudflared && chmod +x $W/cloudflared
