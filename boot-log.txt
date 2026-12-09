@@ -367,3 +367,6 @@ docker.io/saplabs/hanaexpress:latest
 3f48e9b9123d3494ec9f54a18e5547514b6f40e18147efb1c101922ada0262f4
 [22:42:02] HANA arrancando
 [22:45:49] HANA: Startup finished!
+44e6b0c589975fbf4f8b80fbecd52eda7df12c2d133f253b5cf014ad976f3df2
+9c510117cd74f2a8a2aa5d170b0b2a70c1ad399a96324e08694638c4f25c6324
+[22:46:48] destinos listos; rclone v1.76.1
