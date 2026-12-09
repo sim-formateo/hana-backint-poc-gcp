@@ -114,6 +114,7 @@ restStart=async function(){const id=+$('#rv').value,mode=$('#rm').value;S.rest={
 appr=async function(i,ok){await api('/api/approve',{i,ok});await refresh();view()};
 addDest=function(){alert('Agregar destinos desde la UI llega en la siguiente fase; hoy hay dos destinos reales: SFTP y S3 (MinIO).')};
 testDest=function(){};
+const shell0=shell;shell=function(){shell0();if(REAL)document.querySelectorAll('.demo').forEach(e=>{e.textContent='REAL';e.style.background='#e8f5ec';e.style.color='#107e3e';e.style.borderColor='#b5dfc3'})};
 (async()=>{if(!REAL)await findApi();if(REAL){document.querySelectorAll('.demo').forEach(e=>{e.textContent='REAL';e.style.background='#e8f5ec';e.style.color='#107e3e';e.style.borderColor='#b5dfc3'});login()}})();
 </script>
 </body></html>
