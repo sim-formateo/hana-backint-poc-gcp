@@ -28,3 +28,336 @@ Run 'docker run --help' for more information
 [19:42:19] destinos listos; rclone v1.76.0
 [19:42:29] datos de ejemplo cargados
 {"ok": true}[19:42:37] listo: https://harvest-unlike-mtv-miniature.trycloudflare.com
+On branch codespace-log
+Your branch is up to date with 'origin/codespace-log'.
+
+nothing to commit, working tree clean
+On branch codespace-log
+Your branch is up to date with 'origin/codespace-log'.
+
+nothing to commit, working tree clean
+On branch codespace-log
+Your branch is up to date with 'origin/codespace-log'.
+
+nothing to commit, working tree clean
+On branch codespace-log
+Your branch is up to date with 'origin/codespace-log'.
+
+nothing to commit, working tree clean
+On branch codespace-log
+Your branch is up to date with 'origin/codespace-log'.
+
+nothing to commit, working tree clean
+On branch codespace-log
+Your branch is up to date with 'origin/codespace-log'.
+
+nothing to commit, working tree clean
+On branch codespace-log
+Your branch is up to date with 'origin/codespace-log'.
+
+nothing to commit, working tree clean
+On branch codespace-log
+Your branch is up to date with 'origin/codespace-log'.
+
+nothing to commit, working tree clean
+On branch codespace-log
+Your branch is up to date with 'origin/codespace-log'.
+
+nothing to commit, working tree clean
+On branch codespace-log
+Your branch is up to date with 'origin/codespace-log'.
+
+nothing to commit, working tree clean
+On branch codespace-log
+Your branch is up to date with 'origin/codespace-log'.
+
+nothing to commit, working tree clean
+On branch codespace-log
+Your branch is up to date with 'origin/codespace-log'.
+
+nothing to commit, working tree clean
+On branch codespace-log
+Your branch is up to date with 'origin/codespace-log'.
+
+nothing to commit, working tree clean
+On branch codespace-log
+Your branch is up to date with 'origin/codespace-log'.
+
+nothing to commit, working tree clean
+On branch codespace-log
+Your branch is up to date with 'origin/codespace-log'.
+
+nothing to commit, working tree clean
+On branch codespace-log
+Your branch is up to date with 'origin/codespace-log'.
+
+nothing to commit, working tree clean
+On branch codespace-log
+Your branch is up to date with 'origin/codespace-log'.
+
+nothing to commit, working tree clean
+On branch codespace-log
+Your branch is up to date with 'origin/codespace-log'.
+
+nothing to commit, working tree clean
+On branch codespace-log
+Your branch is up to date with 'origin/codespace-log'.
+
+nothing to commit, working tree clean
+On branch codespace-log
+Your branch is up to date with 'origin/codespace-log'.
+
+nothing to commit, working tree clean
+On branch codespace-log
+Your branch is up to date with 'origin/codespace-log'.
+
+nothing to commit, working tree clean
+On branch codespace-log
+Your branch is up to date with 'origin/codespace-log'.
+
+nothing to commit, working tree clean
+On branch codespace-log
+Your branch is up to date with 'origin/codespace-log'.
+
+nothing to commit, working tree clean
+On branch codespace-log
+Your branch is up to date with 'origin/codespace-log'.
+
+nothing to commit, working tree clean
+On branch codespace-log
+Your branch is up to date with 'origin/codespace-log'.
+
+nothing to commit, working tree clean
+On branch codespace-log
+Your branch is up to date with 'origin/codespace-log'.
+
+nothing to commit, working tree clean
+On branch codespace-log
+Your branch is up to date with 'origin/codespace-log'.
+
+nothing to commit, working tree clean
+On branch codespace-log
+Your branch is up to date with 'origin/codespace-log'.
+
+nothing to commit, working tree clean
+On branch codespace-log
+Your branch is up to date with 'origin/codespace-log'.
+
+nothing to commit, working tree clean
+On branch codespace-log
+Your branch is up to date with 'origin/codespace-log'.
+
+nothing to commit, working tree clean
+On branch codespace-log
+Your branch is up to date with 'origin/codespace-log'.
+
+nothing to commit, working tree clean
+On branch codespace-log
+Your branch is up to date with 'origin/codespace-log'.
+
+nothing to commit, working tree clean
+On branch codespace-log
+Your branch is up to date with 'origin/codespace-log'.
+
+nothing to commit, working tree clean
+On branch codespace-log
+Your branch is up to date with 'origin/codespace-log'.
+
+nothing to commit, working tree clean
+On branch codespace-log
+Your branch is up to date with 'origin/codespace-log'.
+
+nothing to commit, working tree clean
+On branch codespace-log
+Your branch is up to date with 'origin/codespace-log'.
+
+nothing to commit, working tree clean
+On branch codespace-log
+Your branch is up to date with 'origin/codespace-log'.
+
+nothing to commit, working tree clean
+On branch codespace-log
+Your branch is up to date with 'origin/codespace-log'.
+
+nothing to commit, working tree clean
+On branch codespace-log
+Your branch is up to date with 'origin/codespace-log'.
+
+nothing to commit, working tree clean
+On branch codespace-log
+Your branch is up to date with 'origin/codespace-log'.
+
+nothing to commit, working tree clean
+On branch codespace-log
+Your branch is up to date with 'origin/codespace-log'.
+
+nothing to commit, working tree clean
+On branch codespace-log
+Your branch is up to date with 'origin/codespace-log'.
+
+nothing to commit, working tree clean
+On branch codespace-log
+Your branch is up to date with 'origin/codespace-log'.
+
+nothing to commit, working tree clean
+On branch codespace-log
+Your branch is up to date with 'origin/codespace-log'.
+
+nothing to commit, working tree clean
+On branch codespace-log
+Your branch is up to date with 'origin/codespace-log'.
+
+nothing to commit, working tree clean
+On branch codespace-log
+Your branch is up to date with 'origin/codespace-log'.
+
+nothing to commit, working tree clean
+On branch codespace-log
+Your branch is up to date with 'origin/codespace-log'.
+
+nothing to commit, working tree clean
+On branch codespace-log
+Your branch is up to date with 'origin/codespace-log'.
+
+nothing to commit, working tree clean
+On branch codespace-log
+Your branch is up to date with 'origin/codespace-log'.
+
+nothing to commit, working tree clean
+On branch codespace-log
+Your branch is up to date with 'origin/codespace-log'.
+
+nothing to commit, working tree clean
+On branch codespace-log
+Your branch is up to date with 'origin/codespace-log'.
+
+nothing to commit, working tree clean
+On branch codespace-log
+Your branch is up to date with 'origin/codespace-log'.
+
+nothing to commit, working tree clean
+On branch codespace-log
+Your branch is up to date with 'origin/codespace-log'.
+
+nothing to commit, working tree clean
+On branch codespace-log
+Your branch is up to date with 'origin/codespace-log'.
+
+nothing to commit, working tree clean
+On branch codespace-log
+Your branch is up to date with 'origin/codespace-log'.
+
+nothing to commit, working tree clean
+On branch codespace-log
+Your branch is up to date with 'origin/codespace-log'.
+
+nothing to commit, working tree clean
+On branch codespace-log
+Your branch is up to date with 'origin/codespace-log'.
+
+nothing to commit, working tree clean
+On branch codespace-log
+Your branch is up to date with 'origin/codespace-log'.
+
+nothing to commit, working tree clean
+On branch codespace-log
+Your branch is up to date with 'origin/codespace-log'.
+
+nothing to commit, working tree clean
+On branch codespace-log
+Your branch is up to date with 'origin/codespace-log'.
+
+nothing to commit, working tree clean
+On branch codespace-log
+Your branch is up to date with 'origin/codespace-log'.
+
+nothing to commit, working tree clean
+On branch codespace-log
+Your branch is up to date with 'origin/codespace-log'.
+
+nothing to commit, working tree clean
+On branch codespace-log
+Your branch is up to date with 'origin/codespace-log'.
+
+nothing to commit, working tree clean
+On branch codespace-log
+Your branch is up to date with 'origin/codespace-log'.
+
+nothing to commit, working tree clean
+On branch codespace-log
+Your branch is up to date with 'origin/codespace-log'.
+
+nothing to commit, working tree clean
+On branch codespace-log
+Your branch is up to date with 'origin/codespace-log'.
+
+nothing to commit, working tree clean
+On branch codespace-log
+Your branch is up to date with 'origin/codespace-log'.
+
+nothing to commit, working tree clean
+On branch codespace-log
+Your branch is up to date with 'origin/codespace-log'.
+
+nothing to commit, working tree clean
+On branch codespace-log
+Your branch is up to date with 'origin/codespace-log'.
+
+nothing to commit, working tree clean
+On branch codespace-log
+Your branch is up to date with 'origin/codespace-log'.
+
+nothing to commit, working tree clean
+On branch codespace-log
+Your branch is up to date with 'origin/codespace-log'.
+
+nothing to commit, working tree clean
+On branch codespace-log
+Your branch is up to date with 'origin/codespace-log'.
+
+nothing to commit, working tree clean
+On branch codespace-log
+Your branch is up to date with 'origin/codespace-log'.
+
+nothing to commit, working tree clean
+On branch codespace-log
+Your branch is up to date with 'origin/codespace-log'.
+
+nothing to commit, working tree clean
+On branch codespace-log
+Your branch is up to date with 'origin/codespace-log'.
+
+nothing to commit, working tree clean
+On branch codespace-log
+Your branch is up to date with 'origin/codespace-log'.
+
+nothing to commit, working tree clean
+On branch codespace-log
+Your branch is up to date with 'origin/codespace-log'.
+
+nothing to commit, working tree clean
+On branch codespace-log
+Your branch is up to date with 'origin/codespace-log'.
+
+nothing to commit, working tree clean
+On branch codespace-log
+Your branch is up to date with 'origin/codespace-log'.
+
+nothing to commit, working tree clean
+On branch codespace-log
+Your branch is up to date with 'origin/codespace-log'.
+
+nothing to commit, working tree clean
+On branch codespace-log
+Your branch is up to date with 'origin/codespace-log'.
+
+nothing to commit, working tree clean
+On branch codespace-log
+Your branch is up to date with 'origin/codespace-log'.
+
+nothing to commit, working tree clean
+On branch codespace-log
+Your branch is up to date with 'origin/codespace-log'.
+
+nothing to commit, working tree clean
+[22:41:02] inicio
