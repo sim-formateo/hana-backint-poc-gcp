@@ -8,6 +8,11 @@ verificación SHA-256, `rclone check` y `hdbbackupcheck`; API con login (scrypt)
 SSO real, S/4HANA instalado y VM con escritorio gráfico (los datos S/4HANA de la UI son de ejemplo), restauración a productivo (solo se registra una solicitud de aprobación),
 y SFTP/S3 viven en el mismo Codespace (no son externos). La pantalla de demo en GitHub Pages es 100 % simulada.
 
+## Ciclo de restauración y app de ejemplo
+- `demo/seed.sql`: datos de ejemplo con columnas tipo ERP (ACDOCA 3.0 M, MSEG 1.5 M, VBAP 0.8 M).
+- `demo/restore_cycle.sh <respaldo>`: baja el respaldo de S3, verifica SHA-256/rclone/hdbbackupcheck y lo restaura con RECOVER DATA en un tenant separado HXR; compara con el origen.
+- `demo/app.py`: aplicación de ejemplo (no es S/4HANA) que lee origen (HXE) o restaurado (HXR). Puerto 8081.
+
 ## Reiniciar el entorno
 1. En GitHub crea un Codespace de este repo (máquina de 4 núcleos, 16 GB; imagen universal definida en `.devcontainer`).
 2. En su terminal: `GITHUB_TOKEN=<token> GITHUB_REPOSITORY=sim-formateo/hana-backint-poc-gcp bash demo/bootstrap.sh`. Tarda unos 10 minutos (HANA arranca en ~4).
