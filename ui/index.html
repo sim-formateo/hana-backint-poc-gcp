@@ -48,8 +48,8 @@ let S=load()||{user:null,page:'home',audit:[],approvals:[],nextId:2812,
  backups:Array.from({length:11},(_,i)=>({id:2811-i,t:now-i*D*(i<3?1:1.6)-3600e3,type:i%7==0?'Completo':i%2?'Incremental':'Diferencial',db:'S4H (SYSTEMDB + tenant S4H)',gb:+(118-i*1.4).toFixed(1),min:22+i,ok:i!=5,dests:['GCS','SFTP','S3'],until:now-i*D*(i<3?1:1.6)+30*D})),
  dests:[{n:'Google Cloud Storage',t:'Principal',loc:'gs://pisa-hana-backups (US multi-región)',st:'Conectado',lock:'Retención 30 d bloqueada'},{n:'SFTP oficina',t:'Copia secundaria',loc:'sftp://respaldos.pisa.local:22/hana',st:'Conectado',lock:'Sin candado (copia fuera de línea)'},{n:'Amazon S3 archivo',t:'Archivo largo plazo',loc:'s3://pisa-hana-archivo (clase fría)',st:'Conectado',lock:'Object Lock 90 d'}],
  pol:{d:'14 días',w:'8 semanas',m:'12 meses',g:'Sistema completo',lock:true,kms:true,ver:true}};
-const save=()=>localStorage.setItem('pisa_bk',JSON.stringify(S));
-const logA=(a)=>{S.audit.unshift({t:Date.now(),u:S.user?S.user.name:'-',a});save()};
+let save=()=>localStorage.setItem('pisa_bk',JSON.stringify(S));
+let logA=(a)=>{S.audit.unshift({t:Date.now(),u:S.user?S.user.name:'-',a});save()};
 const f=t=>new Date(t).toLocaleString('es-MX',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'});
 const badge=(c,t)=>`<span class="badge b-${c}">${t}</span>`;
 const NAV=[['home','Resumen'],['back','Respaldos'],['sched','Programación y política'],['dest','Destinos'],['rest','Restaurar y validar'],['sys','Sistema S/4HANA'],['users','Usuarios y roles','users'],['audit','Auditoría','audit']];
