@@ -1,7 +1,6 @@
 {
   "name": "Consola de respaldos SAP HANA",
-  "image": "mcr.microsoft.com/devcontainers/base:ubuntu",
-  "features": { "ghcr.io/devcontainers/features/docker-in-docker:2": {} },
+  "image": "mcr.microsoft.com/devcontainers/universal:2",
   "hostRequirements": { "cpus": 4, "memory": "16gb", "storage": "32gb" },
   "postStartCommand": "nohup bash demo/bootstrap.sh > /tmp/bootstrap.log 2>&1 &",
   "forwardPorts": [8080]

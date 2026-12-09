@@ -3,3 +3,4 @@ config.env
 *.pem
 password.json
 *.pw
+__pycache__/
