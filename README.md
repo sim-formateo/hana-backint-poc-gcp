@@ -11,6 +11,9 @@ y cómo crece de laboratorio a producción. Todo con servicios gratuitos o de pr
 
 Abre el repo en Google Cloud Shell y sigue `TUTORIAL.md`: ahí se ve y se ejecuta todo el proceso (infraestructura, HANA, Backint, respaldo, verificación, restauración y limpieza).
 
+## Consola web (demo)
+UI móvil con estado, avance, historial, política, destinos y restauración: https://sim-formateo.github.io/hana-backint-poc-gcp/ui/ (datos simulados; se conecta a la API real en la fase 1).
+
 ## Qué usa (todo gratis o de prueba)
 | Pieza | Opción gratuita | Fuente |
 |---|---|---|
