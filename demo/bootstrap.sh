@@ -18,25 +18,29 @@ step() { echo "[$(date +%T)] $*"; cp $LOG $W/boot-log.txt; publish $W/boot-log.t
 step "inicio"
 [ -f $W/hana.pw ] || python3 -c "import secrets,string;a=string.ascii_letters+string.digits;print('Aa1'+''.join(secrets.choice(a) for _ in range(16)))" > $W/hana.pw
 HP=$(cat $W/hana.pw)
-sudo mkdir -p /data/hxe/backup /data/dest/sftp /data/dest/s3 && sudo chmod -R 777 /data
-echo "{\"master_password\":\"$HP\"}" > /data/hxe/password.json && chmod 600 /data/hxe/password.json
+sudo mkdir -p /tmp/data/hxe/backup /tmp/data/dest/sftp /tmp/data/dest/s3 && sudo chmod -R 777 /tmp/data
+echo "{\"master_password\":\"$HP\"}" > /tmp/data/hxe/password.json && chmod 644 /tmp/data/hxe/password.json
 printf 'vm.max_map_count=2147483647\nfs.file-max=20000000\nfs.aio-max-nr=18446744073709551615\nvm.swappiness=10\n' | sudo tee /etc/sysctl.d/99-hana.conf >/dev/null; sudo sysctl --system >/dev/null 2>&1
+if ! docker info 2>/dev/null | grep -q "/tmp/docker"; then
+  sudo pkill dockerd; sleep 3; sudo mkdir -p /tmp/docker
+  sudo nohup dockerd --data-root /tmp/docker > /tmp/dockerd.log 2>&1 &
+  sleep 12
+fi
 step "descargando HANA Express (grande, 10-20 min)"
 sudo docker pull saplabs/hanaexpress:latest 2>&1 | tail -2
 sudo docker rm -f hxe >/dev/null 2>&1
-sudo docker run -d --name hxe -h hxehost -v /data/hxe:/hana/mounts \
-  --ulimit nofile=1048576:1048576 --sysctl kernel.shmmax=1073741824 --sysctl net.ipv4.ip_local_port_range='40000 60999' \
-  --sysctl kernel.shmmni=524288 --sysctl kernel.shmall=8388608 \
+sudo docker run -d --name hxe -h hxehost -v /tmp/data/hxe:/hana/mounts \
+  --ulimit nofile=1048576:1048576 --security-opt seccomp=unconfined \
   saplabs/hanaexpress:latest --passwords-url file:///hana/mounts/password.json --agree-to-sap-license 2>&1 | tail -1
 step "HANA arrancando"
 for i in $(seq 1 120); do sudo docker logs hxe 2>&1 | grep -q "Startup finished" && break; sleep 15; done
-sudo docker logs hxe 2>&1 | tail -3 > $W/hxe-tail.txt; step "HANA: $(tail -1 $W/hxe-tail.txt)"
+rm -f /tmp/data/hxe/password.json; sudo docker logs hxe 2>&1 | tail -3 > $W/hxe-tail.txt; step "HANA: $(tail -1 $W/hxe-tail.txt)"
 # destinos reales: SFTP y S3 (MinIO con Object Lock)
 sudo docker rm -f sftp minio >/dev/null 2>&1
 SP=$(python3 -c "import secrets;print(secrets.token_hex(8))"); echo $SP > $W/sftp.pw
-sudo docker run -d --name sftp -p 2222:22 -v /data/dest/sftp:/home/respaldos/hana atmoz/sftp respaldos:$SP:1001 2>&1 | tail -1
+sudo docker run -d --name sftp -p 2222:22 -v /tmp/data/dest/sftp:/home/respaldos/hana atmoz/sftp respaldos:$SP:1001 2>&1 | tail -1
 MP=$(python3 -c "import secrets;print(secrets.token_hex(10))"); echo $MP > $W/minio.pw
-sudo docker run -d --name minio -p 9000:9000 -e MINIO_ROOT_USER=pisaadmin -e MINIO_ROOT_PASSWORD=$MP -v /data/dest/s3:/data quay.io/minio/minio server /data 2>&1 | tail -1
+sudo docker run -d --name minio -p 9000:9000 -e MINIO_ROOT_USER=pisaadmin -e MINIO_ROOT_PASSWORD=$MP -v /tmp/data/dest/s3:/tmp/data quay.io/minio/minio server /tmp/data 2>&1 | tail -1
 sleep 8
 curl -sL https://dl.min.io/client/mc/release/linux-amd64/mc -o $W/mc && chmod +x $W/mc
 $W/mc alias set local http://localhost:9000 pisaadmin $MP >/dev/null
