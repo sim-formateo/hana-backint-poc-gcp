@@ -7,3 +7,7 @@ Run 'docker run --help' for more information
 [19:34:53] HANA arrancando
 [19:36:23] inicio
 [19:36:24] descargando HANA Express (grande, 10-20 min)
+Status: Image is up to date for saplabs/hanaexpress:latest
+docker.io/saplabs/hanaexpress:latest
+2a8085640b6e08b604bcb5f47c809353ca98da8d2d7ad7c46b2e350295cd7efb
+[19:36:26] HANA arrancando
