@@ -17,3 +17,4 @@ Status: Image is up to date for saplabs/hanaexpress:latest
 docker.io/saplabs/hanaexpress:latest
 ed45ecb9cbd416860261e7c395ad2e1047a80c5b0a53a91a4cc7f59b8ae5859a
 [19:38:12] HANA arrancando
+[19:41:59] HANA: Startup finished!
