@@ -47,7 +47,7 @@ def page(db, tab):
             out.append("<div class=card><h3>Totales</h3>" + table(["Pedidos", "Valor neto total", "Valor promedio por posición"], r) + "</div>")
         body = "".join(out)
     sel = "".join(f'<option value="{k}" {"selected" if k==db else ""}>{v}</option>' for k, v in DBS.items())
-    tabs = "".join(f'<a class="{"on" if t==tab else ""}" href="/?db={db}&tab={t}">{n}</a>' for t, n in [("fi", "Partidas contables"), ("mm", "Materiales"), ("sd", "Pedidos")])
+    tabs = "".join(f'<a class="{"on" if t==tab else ""}" href="?db={db}&tab={t}">{n}</a>' for t, n in [("fi", "Partidas contables"), ("mm", "Materiales"), ("sd", "Pedidos")])
     return f"""<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Aplicación de ejemplo</title>
 <style>body{{margin:0;font:14px/1.4 Arial,sans-serif;background:#f5f6f7;color:#32363a}}header{{background:#1d2d3e;color:#fff;padding:12px 20px;display:flex;gap:16px;align-items:center}}
 .bn{{background:#fff3cd;color:#664d03;padding:8px 20px;border-bottom:1px solid #e0c36a}}main{{padding:16px 20px}}.tiles{{display:flex;gap:12px;flex-wrap:wrap}}
