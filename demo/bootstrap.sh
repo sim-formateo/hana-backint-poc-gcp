@@ -61,9 +61,9 @@ curl -s https://rclone.org/install.sh | sudo bash >/dev/null 2>&1; step "destino
 # datos de ejemplo tipo S/4HANA
 H="sudo docker exec hxe /usr/sap/HXE/HDB90/exe/hdbsql -i 90 -d HXE -u SYSTEM -p $HP -x -a"
 $H "CREATE SCHEMA SAPHANADB" 2>&1 | tail -1
-$H "CREATE COLUMN TABLE SAPHANADB.ACDOCA AS (SELECT GENERATED_PERIOD_START AS BELNR, RAND() AS HSL, 'MXN' AS RHCUR FROM SERIES_GENERATE_INTEGER(1,1,3000001))" 2>&1 | tail -1
-$H "CREATE COLUMN TABLE SAPHANADB.MSEG AS (SELECT GENERATED_PERIOD_START AS MBLNR, RAND() AS MENGE FROM SERIES_GENERATE_INTEGER(1,1,1500001))" 2>&1 | tail -1
-$H "CREATE COLUMN TABLE SAPHANADB.VBAP AS (SELECT GENERATED_PERIOD_START AS VBELN, RAND() AS NETWR FROM SERIES_GENERATE_INTEGER(1,1,800001))" 2>&1 | tail -1
+# esquema completo de ejemplo (el que usa demo/app.py): se recrea desde demo/seed.sql
+for t in ACDOCA MSEG VBAP; do $H "DROP TABLE SAPHANADB.$t" >/dev/null 2>&1; done
+grep -v '^DROP TABLE' demo/seed.sql | sudo docker exec -i hxe /usr/sap/HXE/HDB90/exe/hdbsql -i 90 -d HXE -u SYSTEM -p "$HP" -x -a -C 2>&1 | tail -2
 step "datos de ejemplo cargados"
 # API + UI
 export PISA_HANA_PW=$HP PISA_MINIO_PW=$MP PISA_SFTP_PW=$SP PISA_ROOT=$ROOT PISA_W=$W
