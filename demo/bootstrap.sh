@@ -74,26 +74,14 @@ sudo pkill -f "demo/app.py" >/dev/null 2>&1
 nohup sudo -E python3 $ROOT/demo/app.py > $W/app.log 2>&1 &
 for i in $(seq 1 15); do curl -s -o /dev/null localhost:8081/ && break; sleep 2; done
 step "aplicación ERP en 8081: $(curl -s -o /dev/null -w '%{http_code}' localhost:8081/)"
-# túnel gratis (sin cuenta)
-curl -sL https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64 -o $W/cloudflared && chmod +x $W/cloudflared
-nohup $W/cloudflared tunnel --url http://localhost:8080 --no-autoupdate > $W/tunnel.log 2>&1 &
-for i in $(seq 1 20); do U=$(grep -o 'https://[a-z0-9-]*\.trycloudflare\.com' $W/tunnel.log | head -1); [ -n "$U" ] && break; sleep 2; done
-# Cloudflare limita los tuneles rapidos (429): si no hay URL, se usa localhost.run sin cuenta
-if [ -z "$U" ]; then
-  step "cloudflared sin URL ($(grep -oE 'failed with status [0-9]+' $W/tunnel.log | head -1)); probando localhost.run"
-  nohup ssh -o StrictHostKeyChecking=no -o ServerAliveInterval=30 -R 80:localhost:8080 nokey@localhost.run > $W/lhr.log 2>&1 &
-  for i in $(seq 1 20); do U=$(grep -oE 'https://[a-z0-9]+\.app\.lhr\.life' $W/lhr.log | head -1); [ -n "$U" ] && break; sleep 2; done
-fi
+# URL estable: el puerto 8080 del Codespace en publico (sin tuneles de terceros).
+# El nombre del Codespace sale del archivo de entorno de Codespaces; si no esta, se usa el conocido.
+CS_NAME=$(grep -m1 '^CODESPACE_NAME=' /workspaces/.codespaces/shared/.env 2>/dev/null | cut -d= -f2)
+U="https://${CS_NAME:-pisa-hana-real-j47x6vv94rr2prg}-8080.app.github.dev"
 echo "{\"api\":\"$U\",\"t\":\"$(date -u +%FT%TZ)\"}" > $W/endpoint.json
 step "listo: $U"
-# mantener vivo y re-publicar el estado; si el tunel quedo vacio, reintentar
+# mantener vivo y re-publicar el estado
 while true; do
   sleep 120
-  if ! grep -q '"api":"http' $W/endpoint.json; then
-    nohup ssh -o StrictHostKeyChecking=no -o ServerAliveInterval=30 -R 80:localhost:8080 nokey@localhost.run > $W/lhr.log 2>&1 &
-    sleep 20
-    U=$(grep -oE 'https://[a-z0-9]+\.app\.lhr\.life' $W/lhr.log | head -1)
-    if [ -n "$U" ]; then echo "{\"api\":\"$U\",\"t\":\"$(date -u +%FT%TZ)\"}" > $W/endpoint.json; step "tunel alterno: $U"; fi
-  fi
   cp $W/api.log $W/api-log.txt; publish $W/endpoint.json $W/api-log.txt $W/boot-log.txt
 done
