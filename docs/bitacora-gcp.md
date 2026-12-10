@@ -3,36 +3,23 @@
 Registro cronológico de lo que se hizo en Google Cloud para este POC, con la evidencia de cada paso.
 Zona horaria: America/Mexico_City (CST, UTC-6).
 
-Cuenta de Google usada: la que el usuario guardó en el vault como "Google Cloud (cuenta del trial)".
-No se registran contraseñas, códigos ni claves en este documento.
+No se publican datos de cuentas, facturación ni credenciales.
 
----
+## 1. Verificación de la prueba gratuita (9 de diciembre)
 
-## 1. Verificación de la cuenta y de la prueba gratuita
-
-| Hora | Acción | Evidencia |
-| --- | --- | --- |
-| 20:14 | Se abre la consola de Google Cloud. La sesión abierta era de otra cuenta (`jose.paredes9502@alumnos.udg.mx`), sin prueba gratuita activa. | Captura `cloud-browser-20261210-021507.png`: la consola ofrece "Comienza tu prueba gratuita". |
-| 20:16 | Inicio de sesión con la cuenta del trial mediante el selector de cuentas de Google. | Pantalla "Elige cómo quieres iniciar sesión". |
-| 20:17 | Google pidió verificación en dos pasos. Se eligió código por SMS al teléfono del usuario. | Pantalla "Se acaba de enviar un mensaje de texto con un código de verificación de 6 dígitos". |
-| 20:19 | Código aceptado. Se marcó "No volver a preguntar en este dispositivo" con autorización del usuario. | Redirección a la consola con la sesión iniciada. |
-| 20:19 | Google ofreció establecer dirección de casa y foto de perfil: se omitieron las dos. | Botón "Saltar" en ambas pantallas. |
-| 20:20 | Estado de la prueba gratuita. | "Estado de la prueba gratuita: quedan $5,895.19 de crédito y 90 días". En la cuenta de facturación el importe se muestra como **MXN 5,895** (son los USD 300 del programa, convertidos). |
-| 20:20 | Cuenta de facturación | Nombre "Mi cuenta de facturación", tipo Directa, ID `016FDC-16AEE8-C16254`, estado Activo, gasto últimos 30 días $0. |
-| 20:20 | Crédito | "Crédito de bienvenida", 100% restante, valor original y restante MXN 5,895.19, vigencia 9 dic 2026 a 10 mar 2027. |
-| 20:21 | Forma de pago | Visa •••• 2699 como principal (la del trial). Los cargos se aplican primero contra el crédito. |
+Se verificó en Google Cloud que el proyecto de la prueba tenía crédito promocional vigente. No se cambió la forma de pago ni se contrató un plan de pago.
 
 ## 2. Proyecto y APIs
 
 | Hora | Acción | Evidencia |
 | --- | --- | --- |
-| 20:21 | Se crea el proyecto dedicado `pisa-hana-backint-poc` (el proyecto que existía era `gen-lang-client-0267542222`, creado por la API de Gemini). | Consola: "Estás usando la prueba gratuita. 0 de $5,895 créditos usados". |
+| 20:21 | Se crea el proyecto dedicado `pisa-hana-backint-poc`. | Consola: "Estás usando la prueba gratuita. sin consumo registrado". |
 | 20:30 | Se habilita **Compute Engine API** en el proyecto. | La consola ya abre "Instancias de VM" sin pedir habilitar la API. |
 
 ## 3. Decisiones técnicas y por qué
 
 1. **HANA Express desde Docker Hub.** La imagen `saplabs/hanaexpress` es pública; no requiere cuenta SAP ni registro. Es la misma imagen que ya se usó en el Codespace, así que el comportamiento es conocido. Para arrancarla, la imagen exige el flag `--agree-to-sap-license`, que acepta la licencia de desarrollador de SAP HANA Express; el usuario lo autorizó explícitamente el 9 de diciembre a las 20:36.
-2. **Agente oficial de Google, no un script propio.** El respaldo usa el *Cloud Storage Backint agent for SAP HANA* de Google Cloud (instalador `https://storage.googleapis.com/cloudsapdeploy/backint-gcs/install.sh`). Es el agente soportado por Google para Backint y es lo que se documenta en `https://docs.cloud.google.com/sap/docs/sap-hana-backint-guide`.
+2. **Agente oficial de Google, no un script propio.** El respaldo usa el *Cloud Storage Backint agent for SAP HANA* de Google Cloud (instalador `https://storage.googleapis.com/cloudsapdeploy/backint-gcs/install.sh`). Es la implementación anterior de Google. El camino actual es [Google Cloud Agent for SAP](https://docs.cloud.google.com/sap/docs/agent-for-sap/latest/configure-backint-backup-recovery); el agente anterior se documenta en `https://docs.cloud.google.com/sap/docs/sap-hana-backint-guide`.
 3. **Bucket con retención.** El bucket de destino se crea con política de retención de 1 día y acceso uniforme a nivel de bucket: los objetos no se pueden borrar ni sobrescribir durante ese plazo, que es la protección contra ransomware que se quiere mostrar.
 4. **Una sola VM, apagada al terminar.** El costo corre por hora; la VM se apaga en cuanto termina la demostración.
 
@@ -43,7 +30,7 @@ No se registran contraseñas, códigos ni claves en este documento.
 | 20:43 | Instancia `hana-poc` | Zona `us-central1-a`, tipo `n2-highmem-4` (4 vCPU, 32 GB de RAM), disco de arranque 150 GB `pd-balanced`, Ubuntu 22.04 LTS, alcance `cloud-platform`. |
 | 20:43 | Script de arranque | `gcp/install-gce.sh` del repositorio, pasado como `startup-script-url`. |
 
-Costo estimado de la VM: ~USD 0.26 por hora ≈ MXN 5.1 por hora. Con el crédito disponible alcanzarían más de 1,100 horas de VM encendida.
+El cómputo encendido y el almacenamiento consumen crédito. Consultar el costo actual en Google Cloud antes de replicar.
 
 ## 5. Qué hace el script de arranque (`gcp/install-gce.sh`)
 
@@ -75,7 +62,7 @@ El log completo queda en la VM en `/var/log/pisa-setup.log`.
 | 21:15 | Se corrigió el script: `chmod -R 777 /hana/data/hxe` antes de arrancar el contenedor, y además el script ahora aborta con mensaje claro si detecta ese error o si HANA no arranca en 30 minutos, en lugar de seguir como si nada. | Commit `61b2856` en el repositorio. |
 | 21:16 | Se relanzó el script en la misma VM (la imagen ya estaba descargada, así que fue inmediato). | Log: `[03:16:59] arrancando HANA`, contenedor `6c8e79a7d32...` |
 
-Lección para la documentación: el directorio que se monta dentro del contenedor de HANA Express debe ser escribible por el usuario `hxeadm` (UID 1001); con permisos de root solamente, HANA no arranca.
+El `777` fue un parche de diagnóstico, no una configuración recomendada. Verificar el UID/GID de la imagen (en la instancia probada fue 12000:79) y limitar la escritura a esa identidad.
 
 ## 8. Diagnóstico: por qué el primer respaldo falló
 
@@ -88,44 +75,20 @@ console output: No additional information was received,
 Expected to write 4096, but wrote 0 bytes
 ```
 
-El mensaje "No additional information was received" significa que el programa de Backint murió sin imprimir nada. Al revisar el agente aparecieron dos causas independientes:
+HANA ejecuta `hdbbackint`. El contenedor inicial no tenía montados el programa ni los directorios del agente. Se usó una copia al contenedor solo para diagnóstico y se sustituyó por montajes persistentes: `opt/backint`, `opt/hdbbackint` y `backint`, bajo `/usr/sap/HXE/SYS/global/hdb`. Se conservó el volumen de datos. La VM volvió a ejecutar HANA y `SELECT 1 FROM DUMMY` respondió.
 
-### 8.1 El agente no lee `parameters.txt`, lee `parameters.json`
+El wrapper seguía usando la ruta antigua `/opt/bg/backint-gcs`. Se corrigió el archivo del host a la ruta del montaje. Los errores `[2000002]` y `Permission denied` del archivo de argumentos cedieron al dar propiedad a `12000:79` en las rutas Backint y permiso de escritura a usuario/grupo, sin `777` en esas rutas. La salida del JAR está en `java_std.log` y `java_err.log`.
 
-La versión 1.0.33 del agente de Google espera un archivo JSON:
+## 9. Estado verificado (10 de diciembre, 10:46 CST)
 
-```json
-{
-  "bucket": "pisa-hana-backint-poc-backups",
-  "log_to_cloud": true
-}
-```
+| Estado | Evidencia |
+| --- | --- |
+| Configurado | HANA invoca el wrapper y pasa el archivo de parámetros. El wrapper ejecuta el JAR **legacy 1.0.33**, no la implementación actual. |
+| Alcanzable desde la VM | El listado autenticado de Cloud Storage devolvió HTTP 200 desde el host. La prueba dentro de Docker no alcanzó el servidor de metadatos. |
+| Respaldo | No hay objeto de respaldo HANA verificado ni tamaño que reportar. Los archivos de evidencia, si los hay en el bucket, no son respaldos. |
+| Descarga y restauración | No validadas. |
+| SHINE | No se ha comprobado la importación de la unidad de entrega ni su ejecución. Una carga de tablas por CSV no equivale a instalar SHINE. |
 
-Lo que había escrito antes (`#BUCKET ...` en `parameters.txt`) no lo lee nadie: el agente arrancaba sin bucket de destino. Confirmado con la documentación oficial de configuración del agente.
+El JAR legacy acepta su `parameters.txt` con prefijo literal `#BUCKET`; el JSON corresponde al agente moderno. El diagnóstico con el archivo de texto avanzó a autenticación, pero el acceso al servidor de metadatos falló dentro de Docker, por nombre y por IP. El host fija `net.ipv4.ip_forward=0` como control de red de GCE. No se modificó ese control ni se generó una llave para evitarlo.
 
-### 8.2 HANA no ejecuta el `backint` del agente, ejecuta `hdbbackint`
-
-HANA llama a `/usr/sap/HXE/SYS/global/hdb/opt/hdbbackint`, que es una copia del mismo wrapper. Ese wrapper redirige la salida de Java a archivos relativos:
-
-```
--jar .../sap-backint-gcs-1.0.33.jar $ARGUMENTS >java_std.log 2>java_err.log
-```
-
-Dentro del contenedor el directorio de trabajo no es escribible por `hxeadm` (UID 12000), así que el shell moría en esa redirección, antes de arrancar la máquina virtual de Java. De ahí el silencio total y el código 1.
-
-Evidencia: ejecutando el agente a mano con un directorio de trabajo escribible, Java arranca y responde con su ayuda y su lista de parámetros; con el directorio de trabajo original, falla en la línea 31 del wrapper.
-
-### 8.3 Corrección aplicada
-
-En `gcp/f.sh`:
-
-1. Se escribe `parameters.json` con el bucket y `log_to_cloud`.
-2. Se parchean **los dos** wrappers (`backint` y `hdbbackint`) para que escriban `java_std.log` y `java_err.log` dentro del directorio del agente, con la ruta que ese directorio tiene **dentro del contenedor** (`/usr/sap/HXE/SYS/global/hdb/opt/backint/backint-gcs/`), que es la única que existe desde dentro.
-3. Se deja el directorio del agente con permisos de escritura para todos (`chmod -R 777`).
-4. La consulta de verificación usa `SELECT BACKUP_ID, STATE_NAME FROM M_BACKUP_CATALOG` (la vista no tiene columna `SIZE`).
-
-Commit `c14e61e` del repositorio.
-
-### 8.4 Estado
-
-Al cierre de esta sección el respaldo con las correcciones está en ejecución; el resultado y la verificación de objetos en el bucket se documentan en la siguiente sección en cuanto terminen.
+Fuentes: [formato del agente legacy](https://docs.cloud.google.com/sap/docs/sap-hana-backint-guide) y [configuración del agente actual](https://docs.cloud.google.com/sap/docs/agent-for-sap/latest/configure-backint-backup-recovery).
