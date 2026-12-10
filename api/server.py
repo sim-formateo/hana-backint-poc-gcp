@@ -211,14 +211,15 @@ class H(BaseHTTPRequestHandler):
             return self.send(502, {"error": "la aplicación de ejemplo no responde todavía", "detalle": str(e)[:200]})
 
     def do_GET(self):
-        if self.path == "/app" or self.path.startswith("/app/") or self.path.startswith("/app?"):
+        q = self.path.split("?", 1)[0]  # el ?t=... solo sirve para saltar cachés intermedias
+        if q == "/app" or q.startswith("/app/"):
             return self.proxy_app()
-        if self.path == "/api/health":
+        if q == "/api/health":
             return self.send(200, {"ok": True})
-        if self.path == "/api/state":
+        if q == "/api/state":
             u = self.user()
             return self.send(200, state_for(u)) if u else self.send(401, {"error": "login"})
-        path = "ui/index.html" if self.path in ("/", "/ui", "/ui/") else self.path.lstrip("/")
+        path = "ui/index.html" if q in ("/", "/ui", "/ui/") else q.lstrip("/")
         fp = os.path.join(ROOT, path)
         if os.path.isfile(fp) and path.startswith("ui/"):
             return self.send(200, open(fp, "rb").read(), "text/html; charset=utf-8")
