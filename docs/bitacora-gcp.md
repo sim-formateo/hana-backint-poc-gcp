@@ -92,3 +92,7 @@ El wrapper seguía usando la ruta antigua `/opt/bg/backint-gcs`. Se corrigió el
 El JAR legacy acepta su `parameters.txt` con prefijo literal `#BUCKET`; el JSON corresponde al agente moderno. El diagnóstico con el archivo de texto avanzó a autenticación, pero el acceso al servidor de metadatos falló dentro de Docker, por nombre y por IP. El host fija `net.ipv4.ip_forward=0` como control de red de GCE. No se modificó ese control ni se generó una llave para evitarlo.
 
 Fuentes: [formato del agente legacy](https://docs.cloud.google.com/sap/docs/sap-hana-backint-guide) y [configuración del agente actual](https://docs.cloud.google.com/sap/docs/agent-for-sap/latest/configure-backint-backup-recovery).
+
+## 10. Cierre de publicación (10 de diciembre)
+
+El repositorio y su sitio de demostración siguen públicos. La documentación vigente solo incluye datos técnicos del POC. Antes de publicar bitácoras, capturas o salidas de comandos, revisar que no incluyan datos de cuentas, facturación ni credenciales. Se actualizó la versión vigente sin reescribir el historial de Git.
