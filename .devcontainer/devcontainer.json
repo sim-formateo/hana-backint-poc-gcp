@@ -2,6 +2,6 @@
   "name": "Consola de respaldos SAP HANA",
   "image": "mcr.microsoft.com/devcontainers/universal:2",
   "hostRequirements": { "cpus": 4, "memory": "16gb", "storage": "32gb" },
-  "postStartCommand": "nohup bash demo/bootstrap.sh > /tmp/bootstrap.log 2>&1 &",
-  "forwardPorts": [8080]
+  "postStartCommand": "setsid nohup bash demo/bootstrap.sh > /tmp/bootstrap.log 2>&1 < /dev/null &",
+  "forwardPorts": [8080, 8081]
 }

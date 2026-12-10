@@ -1,18 +1,26 @@
 #!/usr/bin/env bash
 # Levanta el entorno real: HANA Express + destinos SFTP y S3 (RustFS (compatible S3) con Object Lock) + API + túnel.
-# Escribe estado en la rama "codespace-log" del repo para poder seguirlo.
+# Se lanza solo al arrancar el Codespace (postStartCommand). No necesita GITHUB_TOKEN:
+# si existe, publica el avance en la rama "codespace-log"; si no, el avance queda en /workspaces/.pisa/boot.log.
 set -uo pipefail
 cd "$(dirname "$0")/.."; ROOT=$PWD; W=/workspaces/.pisa; mkdir -p $W
-LOG=$W/boot.log; exec > >(tee -a $LOG) 2>&1
-REPO_URL="https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+LOG=$W/boot.log
+# un solo bootstrap a la vez
+exec 9>"$W/bootstrap.lock"
+if ! flock -n 9; then echo "[$(date +%T)] ya hay un bootstrap corriendo; salgo"; exit 0; fi
+exec > >(tee -a $LOG) 2>&1
+REPO="${GITHUB_REPOSITORY:-sim-formateo/hana-backint-poc-gcp}"
+TOKEN="${GITHUB_TOKEN:-}"
 GIT="git -c user.name=pisa -c user.email=pisa@users.noreply.github.com"
-publish() { # publish <archivo>... en la rama codespace-log
+publish() { # publish <archivo>... en la rama codespace-log (solo si hay token)
+  [ -n "$TOKEN" ] || return 0
   local d=$W/pub; rm -rf $d
-  git clone -q --depth 1 -b codespace-log "$REPO_URL" $d 2>/dev/null || { git init -q $d; git -C $d checkout -q -b codespace-log; }
+  git clone -q --depth 1 -b codespace-log "https://x-access-token:${TOKEN}@github.com/${REPO}.git" $d 2>/dev/null || { git init -q $d; git -C $d checkout -q -b codespace-log; }
   for f in "$@"; do cp "$f" $d/; done
   $GIT -C $d add -A
   $GIT -C $d commit -q -m "estado $(date -u +%FT%TZ)" 2>/dev/null
-  $GIT -C $d push -q -f "$REPO_URL" codespace-log 2>&1 | tail -1
+  git -C $d push -q -f "https://x-access-token:${TOKEN}@github.com/${REPO}.git" codespace-log 2>&1 | tail -1
+  return 0
 }
 step() { echo "[$(date +%T)] $*"; cp $LOG $W/boot-log.txt; publish $W/boot-log.txt; }
 step "inicio"
