@@ -102,6 +102,22 @@ $H "CREATE SCHEMA SAPHANADB" 2>&1 | tail -1
 for t in ACDOCA MSEG VBAP; do $H "DROP TABLE SAPHANADB.$t" >/dev/null 2>&1; done
 grep -v '^DROP TABLE' demo/seed.sql | sudo docker exec -i hxe /usr/sap/HXE/HDB90/exe/hdbsql -i 90 -d HXE -u SYSTEM -p "$HP" -x -a -C 2>&1 | tail -2
 step "datos de ejemplo cargados"
+# El esquema del port de SHINE vive dentro del contenedor de HANA, que se recrea en cada
+# arranque: si falta, se vuelve a cargar desde demo/shine-port/shine_port.sql.gz (unos 90 s).
+PSQL=$ROOT/demo/shine-port/shine_port.sql.gz
+if [ -f "$PSQL" ]; then
+  N=$($H 'SELECT COUNT(*) FROM "SAP_HANA_DEMO"."SO.Header"' 2>/dev/null | grep -oE '^[0-9]+' | head -1)
+  if [ "${N:-0}" = "0" ]; then
+    step "port de SHINE: el esquema no esta, cargando desde el paquete (unos 90 s)"
+    $H 'CREATE SCHEMA "SAP_HANA_DEMO"' >/dev/null 2>&1
+    gunzip -c "$PSQL" > /tmp/shine_port.sql
+    sudo docker cp /tmp/shine_port.sql hxe:/tmp/shine_port.sql >/dev/null 2>&1
+    sudo docker exec hxe /usr/sap/HXE/HDB90/exe/hdbsql -i 90 -d HXE -u SYSTEM -p "$HP" -x -a -C -I /tmp/shine_port.sql > /tmp/shine_port.out 2>&1
+    step "port de SHINE: $(grep -icE 'error|invalid' /tmp/shine_port.out) lineas de error; $(sudo docker exec hxe /usr/sap/HXE/HDB90/exe/hdbsql -i 90 -d HXE -u SYSTEM -p "$HP" -x -a -C 'SELECT COUNT(*) FROM "SAP_HANA_DEMO"."SO.Header"' 2>&1 | tail -1) pedidos de venta"
+  else
+    step "port de SHINE: ya estaba cargado ($N pedidos de venta)"
+  fi
+fi
 # API + UI
 export PISA_HANA_PW=$HP PISA_MINIO_PW=$MP PISA_SFTP_PW=$SP PISA_ROOT=$ROOT PISA_W=$W
 nohup sudo -E python3 $ROOT/api/server.py > $W/api.log 2>&1 &
