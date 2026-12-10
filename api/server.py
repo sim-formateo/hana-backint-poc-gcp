@@ -207,14 +207,14 @@ def gcs_completo():
          "total": None, "detalle": {},
          "identidad": "llave de servicio con permiso de solo lectura (devstorage.read_only), usada solo contra este bucket"}
     if not GCP_SA:
-        v["detalle"]["configurado"] = "no: falta la llave de servicio en el entorno (secreto GCP_SA_KEY_JSON)"
+        v["detalle"]["configurado"] = "falta la llave de servicio en el entorno (secreto GCP_SA_KEY_JSON)"
         _GCC.update(t=now, v=v)
         return _gcs_con_descarga(v)
     v["configurado"] = True
-    v["detalle"]["configurado"] = "si: la llave esta en el entorno"
+    v["detalle"]["configurado"] = "la llave está en el entorno"
     tok = gcs_token()
     if not tok:
-        v["detalle"]["alcanzable"] = "no: la llave no autentico contra Google"
+        v["detalle"]["alcanzable"] = "la llave no autenticó contra Google"
         _GCC.update(t=now, v=v)
         return _gcs_con_descarga(v)
     try:
@@ -223,13 +223,13 @@ def gcs_completo():
         with urllib.request.urlopen(req, timeout=20) as r:
             meta = json.load(r)
         v["alcanzable"] = True
-        v["detalle"]["alcanzable"] = "si: autenticado, bucket legible (ubicacion %s)" % meta.get("location", "?")
+        v["detalle"]["alcanzable"] = "autenticado, bucket legible (ubicación %s)" % meta.get("location", "?")
     except urllib.error.HTTPError as e:
-        v["detalle"]["alcanzable"] = "no: autentico pero el bucket respondio %s" % e.code
+        v["detalle"]["alcanzable"] = "autenticó pero el bucket respondió %s" % e.code
         _GCC.update(t=now, v=v)
         return _gcs_con_descarga(v)
     except Exception as e:
-        v["detalle"]["alcanzable"] = "no: %s" % str(e)[:120]
+        v["detalle"]["alcanzable"] = str(e)[:120]
         _GCC.update(t=now, v=v)
         return _gcs_con_descarga(v)
     try:
@@ -241,7 +241,7 @@ def gcs_completo():
                 for o in d.get("items", [])]
         v["objetos"] = objs
         v["total"] = len(objs)
-        v["detalle"]["contenido"] = "vacio" if not objs else "%d objeto(s)" % len(objs)
+        v["detalle"]["contenido"] = "vacío" if not objs else "%d objeto(s)" % len(objs)
     except Exception as e:
         v["detalle"]["contenido"] = "no se pudo listar: %s" % str(e)[:120]
     _GCC.update(t=now, v=v)
@@ -254,6 +254,102 @@ def gcs_resumen():
     if not v["configurado"]:
         return "Sin configurar"
     return "Conectado" if v["alcanzable"] else "Sin conexión"
+
+
+MIRROR = os.path.join(W, "mirror.json")
+MIRROR_PROV = {"s3": "Amazon S3 (u otro compatible)", "azure": "Azure Blob Storage",
+               "gdrive": "Google Drive", "sftp": "SSH / SFTP", "ftp": "FTP"}
+# Variables de entorno donde vive la credencial de cada proveedor. La consola nunca las lee
+# para mostrarlas ni las escribe: solo comprueba si existen.
+MIRROR_CRED = {"s3": ["PISA_MIRROR_S3_KEY_ID", "PISA_MIRROR_S3_SECRET"],
+               "azure": ["PISA_MIRROR_AZURE_CONN"], "gdrive": ["PISA_MIRROR_GDRIVE_SA"],
+               "sftp": ["PISA_MIRROR_SFTP_PASS"], "ftp": ["PISA_MIRROR_FTP_PASS"]}
+MIRROR_CAMPOS = ("proveedor", "host", "puerto", "bucket", "ruta", "usuario")
+
+
+def mirror_cfg():
+    try:
+        return json.load(open(MIRROR))
+    except Exception:
+        return {}
+
+
+def mirror_guarda(c):
+    json.dump(c, open(MIRROR, "w"))
+
+
+def mirror_cred(p):
+    ks = MIRROR_CRED.get(p, [])
+    return bool(ks) and all(os.environ.get(k, "").strip() for k in ks)
+
+
+def mirror_destino(c):
+    p = c.get("proveedor")
+    ruta = (c.get("ruta") or "").lstrip("/")
+    if p == "s3":
+        return "s3://%s/%s" % (c.get("bucket", ""), ruta)
+    if p == "azure":
+        return "az://%s/%s" % (c.get("bucket", ""), ruta)
+    if p == "gdrive":
+        return "gdrive:" + (c.get("ruta") or "/")
+    puerto = (":" + str(c.get("puerto"))) if c.get("puerto") else ""
+    return "%s://%s%s/%s" % (p, c.get("host", ""), puerto, ruta)
+
+
+def mirror_estado():
+    c = mirror_cfg()
+    p = c.get("proveedor")
+    if not p:
+        return {"configurado": False, "proveedor": None, "estado": "sin configurar",
+                "motivo": "no hay réplica configurada", "destino": "", "campos": c}
+    d = {"configurado": True, "proveedor": p, "nombre": MIRROR_PROV.get(p, p),
+         "destino": mirror_destino(c), "campos": {k: c.get(k, "") for k in MIRROR_CAMPOS}}
+    if not mirror_cred(p):
+        d.update(estado="sin credencial",
+                 motivo="la credencial del proveedor no está en el entorno; se guarda aparte, nunca en la consola")
+    elif c.get("prueba", {}).get("ok"):
+        d.update(estado="probado OK", motivo="última prueba: " + (c["prueba"].get("detalle") or "correcta"))
+    elif c.get("prueba"):
+        d.update(estado="falló la última prueba", motivo=c["prueba"].get("motivo", ""))
+    else:
+        d.update(estado="configurado, sin probar", motivo="falta probar la conexión")
+    return d
+
+
+def mirror_probar():
+    c = mirror_cfg()
+    p = c.get("proveedor")
+    if not p:
+        return {"ok": False, "motivo": "sin configurar"}
+    if not mirror_cred(p):
+        return {"ok": False, "motivo": "sin credencial del proveedor en el entorno"}
+    try:
+        if p == "s3":
+            import boto3
+            cl = boto3.client("s3", endpoint_url=(c.get("host") or None),
+                              aws_access_key_id=os.environ["PISA_MIRROR_S3_KEY_ID"],
+                              aws_secret_access_key=os.environ["PISA_MIRROR_S3_SECRET"])
+            cl.head_bucket(Bucket=c.get("bucket", ""))
+            return {"ok": True, "detalle": "bucket accesible"}
+        if p == "ftp":
+            import ftplib
+            f = ftplib.FTP(c.get("host", ""), timeout=15)
+            f.login(c.get("usuario") or "anonymous", os.environ["PISA_MIRROR_FTP_PASS"])
+            if c.get("ruta"):
+                f.cwd(c["ruta"])
+            f.quit()
+            return {"ok": True, "detalle": "conexión y carpeta OK"}
+        if p == "sftp":
+            import paramiko
+            t = paramiko.Transport((c.get("host", ""), int(c.get("puerto") or 22)))
+            t.connect(username=c.get("usuario"), password=os.environ["PISA_MIRROR_SFTP_PASS"])
+            sc = paramiko.SFTPClient.from_transport(t)
+            sc.listdir(c.get("ruta") or "/")
+            t.close()
+            return {"ok": True, "detalle": "conexión y carpeta OK"}
+        return {"ok": False, "motivo": "la prueba automática para %s todavía no está implementada" % MIRROR_PROV.get(p, p)}
+    except Exception as e:
+        return {"ok": False, "motivo": str(e)[:200]}
 
 
 def state_for(u):
