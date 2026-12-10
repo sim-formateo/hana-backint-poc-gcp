@@ -202,6 +202,102 @@ def gcs_listar():
         return {"configurado": True, "error": str(e)[:200]}
 
 
+MIRROR = os.path.join(W, "mirror.json")
+MIRROR_PROV = {"s3": "Amazon S3 (u otro compatible)", "azure": "Azure Blob Storage",
+               "gdrive": "Google Drive", "sftp": "SSH / SFTP", "ftp": "FTP"}
+# Variables de entorno donde vive la credencial de cada proveedor. La consola nunca las lee
+# para mostrarlas ni las escribe: solo comprueba si existen.
+MIRROR_CRED = {"s3": ["PISA_MIRROR_S3_KEY_ID", "PISA_MIRROR_S3_SECRET"],
+               "azure": ["PISA_MIRROR_AZURE_CONN"], "gdrive": ["PISA_MIRROR_GDRIVE_SA"],
+               "sftp": ["PISA_MIRROR_SFTP_PASS"], "ftp": ["PISA_MIRROR_FTP_PASS"]}
+MIRROR_CAMPOS = ("proveedor", "host", "puerto", "bucket", "ruta", "usuario")
+
+
+def mirror_cfg():
+    try:
+        return json.load(open(MIRROR))
+    except Exception:
+        return {}
+
+
+def mirror_guarda(c):
+    json.dump(c, open(MIRROR, "w"))
+
+
+def mirror_cred(p):
+    ks = MIRROR_CRED.get(p, [])
+    return bool(ks) and all(os.environ.get(k, "").strip() for k in ks)
+
+
+def mirror_destino(c):
+    p = c.get("proveedor")
+    ruta = (c.get("ruta") or "").lstrip("/")
+    if p == "s3":
+        return "s3://%s/%s" % (c.get("bucket", ""), ruta)
+    if p == "azure":
+        return "az://%s/%s" % (c.get("bucket", ""), ruta)
+    if p == "gdrive":
+        return "gdrive:" + (c.get("ruta") or "/")
+    puerto = (":" + str(c.get("puerto"))) if c.get("puerto") else ""
+    return "%s://%s%s/%s" % (p, c.get("host", ""), puerto, ruta)
+
+
+def mirror_estado():
+    c = mirror_cfg()
+    p = c.get("proveedor")
+    if not p:
+        return {"configurado": False, "proveedor": None, "estado": "sin configurar",
+                "motivo": "no hay replica configurada", "destino": "", "campos": c}
+    d = {"configurado": True, "proveedor": p, "nombre": MIRROR_PROV.get(p, p),
+         "destino": mirror_destino(c), "campos": {k: c.get(k, "") for k in MIRROR_CAMPOS}}
+    if not mirror_cred(p):
+        d.update(estado="sin credencial",
+                 motivo="la credencial del proveedor no esta en el entorno; se guarda aparte, nunca en la consola")
+    elif c.get("prueba", {}).get("ok"):
+        d.update(estado="probado OK", motivo="ultima prueba: " + (c["prueba"].get("detalle") or "correcta"))
+    elif c.get("prueba"):
+        d.update(estado="fallo la ultima prueba", motivo=c["prueba"].get("motivo", ""))
+    else:
+        d.update(estado="configurado, sin probar", motivo="falta probar la conexion")
+    return d
+
+
+def mirror_probar():
+    c = mirror_cfg()
+    p = c.get("proveedor")
+    if not p:
+        return {"ok": False, "motivo": "sin configurar"}
+    if not mirror_cred(p):
+        return {"ok": False, "motivo": "sin credencial del proveedor en el entorno"}
+    try:
+        if p == "s3":
+            import boto3
+            cl = boto3.client("s3", endpoint_url=(c.get("host") or None),
+                              aws_access_key_id=os.environ["PISA_MIRROR_S3_KEY_ID"],
+                              aws_secret_access_key=os.environ["PISA_MIRROR_S3_SECRET"])
+            cl.head_bucket(Bucket=c.get("bucket", ""))
+            return {"ok": True, "detalle": "bucket accesible"}
+        if p == "ftp":
+            import ftplib
+            f = ftplib.FTP(c.get("host", ""), timeout=15)
+            f.login(c.get("usuario") or "anonymous", os.environ["PISA_MIRROR_FTP_PASS"])
+            if c.get("ruta"):
+                f.cwd(c["ruta"])
+            f.quit()
+            return {"ok": True, "detalle": "conexion y carpeta OK"}
+        if p == "sftp":
+            import paramiko
+            t = paramiko.Transport((c.get("host", ""), int(c.get("puerto") or 22)))
+            t.connect(username=c.get("usuario"), password=os.environ["PISA_MIRROR_SFTP_PASS"])
+            s = paramiko.SFTPClient.from_transport(t)
+            s.listdir(c.get("ruta") or "/")
+            t.close()
+            return {"ok": True, "detalle": "conexion y carpeta OK"}
+        return {"ok": False, "motivo": "la prueba automatica para %s todavia no esta implementada" % MIRROR_PROV.get(p, p)}
+    except Exception as e:
+        return {"ok": False, "motivo": str(e)[:200]}
+
+
 def state_for(u):
     p = ROLES[u["role"]]
     d = {"user": {"name": u["name"], "role": u["role"], "perms": p}, "job": JOB, "backups": STATE["backups"],
@@ -295,6 +391,9 @@ class H(BaseHTTPRequestHandler):
         if q == "/api/bucket":
             u = self.user()
             return self.send(200, gcs_listar()) if u else self.send(401, {"error": "login"})
+        if q == "/api/mirror":
+            u = self.user()
+            return self.send(200, mirror_estado()) if u else self.send(401, {"error": "login"})
         if q == "/api/bucket/objeto":
             u = self.user()
             if not u:
@@ -328,6 +427,28 @@ class H(BaseHTTPRequestHandler):
         if not u:
             return self.send(401, {"error": "login"})
         perms = ROLES[u["role"]]
+        if self.path == "/api/mirror" and "dest" in perms:
+            p = data.get("proveedor")
+            if p not in MIRROR_PROV:
+                return self.send(400, {"error": "proveedor no soportado"})
+            c = {"proveedor": p}
+            for k in MIRROR_CAMPOS[1:]:
+                c[k] = str(data.get(k, "") or "")[:200]
+            prev = mirror_cfg()
+            if prev.get("proveedor") == p and all(prev.get(k) == c.get(k) for k in MIRROR_CAMPOS[1:]):
+                c["prueba"] = prev.get("prueba")
+            mirror_guarda(c)
+            audit(u["name"], "Replica configurada: %s %s" % (MIRROR_PROV[p], mirror_destino(c)))
+            return self.send(200, mirror_estado())
+        if self.path == "/api/mirror/probar" and "dest" in perms:
+            r = mirror_probar()
+            c = mirror_cfg()
+            if c.get("proveedor"):
+                c["prueba"] = {"ok": bool(r.get("ok")), "detalle": r.get("detalle", ""),
+                               "motivo": r.get("motivo", ""), "t": int(time.time())}
+                mirror_guarda(c)
+            audit(u["name"], "Prueba de replica: " + ("OK" if r.get("ok") else "fallo"))
+            return self.send(200, r)
         if self.path == "/api/backup" and "run" in perms:
             with LOCK:
                 if JOB.get("active"):
