@@ -131,9 +131,9 @@ GCS_BUCKET = os.environ.get("PISA_GCS_BUCKET", "pisa-hana-backint-poc-backups")
 _GCS = {"t": 0.0, "v": None}
 
 
-def gcs_estado():
-    """Estado del bucket real del POC sin credenciales: solo dice si el bucket existe y es privado.
-    No lista ni descarga objetos: para eso hace falta un acceso a Google Cloud que la consola no tiene."""
+def gcs_anonimo():
+    """Sondeo SIN credenciales: solo dice si el bucket responde 403 (existe y es privado).
+    No prueba conexion ni permisos: eso solo lo prueba la autenticacion real (gcs_completo)."""
     now = time.time()
     if _GCS["v"] and now - _GCS["t"] < 60:
         return _GCS["v"]
@@ -184,118 +184,76 @@ def gcs_token():
         return None
 
 
-def gcs_listar():
+GCS_ULT = {"nombre": None, "ok": None, "bytes": 0, "t": 0, "error": ""}
+_GCC = {"t": 0.0, "v": None}
+
+
+def _gcs_con_descarga(v):
+    v = dict(v)
+    v["descarga"] = dict(GCS_ULT)
+    v["anonimo"] = gcs_anonimo()
+    return v
+
+
+def gcs_completo():
+    """Cuatro estados separados y honestos sobre el bucket del POC:
+    configurado (hay llave), alcanzable (la llave autentica), contenido (lo que devuelve el
+    listado real) y descarga (si la ultima bajada funciono de verdad).
+    El 403 anonimo NO cuenta como conexion: solo el chequeo autenticado la prueba."""
+    now = time.time()
+    if _GCC["v"] is not None and now - _GCC["t"] < 60:
+        return _gcs_con_descarga(_GCC["v"])
+    v = {"bucket": GCS_BUCKET, "configurado": False, "alcanzable": False, "objetos": None,
+         "total": None, "detalle": {},
+         "identidad": "llave de servicio con permiso de solo lectura (devstorage.read_only), usada solo contra este bucket"}
     if not GCP_SA:
-        return {"configurado": False, "motivo": "sin la llave de servicio del bucket (secreto GCP_SA_KEY_JSON)"}
+        v["detalle"]["configurado"] = "no: falta la llave de servicio en el entorno (secreto GCP_SA_KEY_JSON)"
+        _GCC.update(t=now, v=v)
+        return _gcs_con_descarga(v)
+    v["configurado"] = True
+    v["detalle"]["configurado"] = "si: la llave esta en el entorno"
     tok = gcs_token()
     if not tok:
-        return {"configurado": True, "error": "no se pudo autenticar con Google (revisar la llave o la librería google-auth)"}
-    url = "https://storage.googleapis.com/storage/v1/b/%s/o?maxResults=200" % GCS_BUCKET
+        v["detalle"]["alcanzable"] = "no: la llave no autentico contra Google"
+        _GCC.update(t=now, v=v)
+        return _gcs_con_descarga(v)
     try:
-        req = urllib.request.Request(url, headers={"Authorization": "Bearer " + tok})
+        req = urllib.request.Request("https://storage.googleapis.com/storage/v1/b/" + GCS_BUCKET,
+                                     headers={"Authorization": "Bearer " + tok})
+        with urllib.request.urlopen(req, timeout=20) as r:
+            meta = json.load(r)
+        v["alcanzable"] = True
+        v["detalle"]["alcanzable"] = "si: autenticado, bucket legible (ubicacion %s)" % meta.get("location", "?")
+    except urllib.error.HTTPError as e:
+        v["detalle"]["alcanzable"] = "no: autentico pero el bucket respondio %s" % e.code
+        _GCC.update(t=now, v=v)
+        return _gcs_con_descarga(v)
+    except Exception as e:
+        v["detalle"]["alcanzable"] = "no: %s" % str(e)[:120]
+        _GCC.update(t=now, v=v)
+        return _gcs_con_descarga(v)
+    try:
+        req = urllib.request.Request("https://storage.googleapis.com/storage/v1/b/%s/o?maxResults=200" % GCS_BUCKET,
+                                     headers={"Authorization": "Bearer " + tok})
         with urllib.request.urlopen(req, timeout=20) as r:
             d = json.load(r)
         objs = [{"nombre": o.get("name", ""), "bytes": int(o.get("size", 0) or 0), "fecha": o.get("updated", "")}
                 for o in d.get("items", [])]
-        return {"configurado": True, "bucket": GCS_BUCKET, "objetos": objs, "total": len(objs)}
+        v["objetos"] = objs
+        v["total"] = len(objs)
+        v["detalle"]["contenido"] = "vacio" if not objs else "%d objeto(s)" % len(objs)
     except Exception as e:
-        return {"configurado": True, "error": str(e)[:200]}
+        v["detalle"]["contenido"] = "no se pudo listar: %s" % str(e)[:120]
+    _GCC.update(t=now, v=v)
+    return _gcs_con_descarga(v)
 
 
-MIRROR = os.path.join(W, "mirror.json")
-MIRROR_PROV = {"s3": "Amazon S3 (u otro compatible)", "azure": "Azure Blob Storage",
-               "gdrive": "Google Drive", "sftp": "SSH / SFTP", "ftp": "FTP"}
-# Variables de entorno donde vive la credencial de cada proveedor. La consola nunca las lee
-# para mostrarlas ni las escribe: solo comprueba si existen.
-MIRROR_CRED = {"s3": ["PISA_MIRROR_S3_KEY_ID", "PISA_MIRROR_S3_SECRET"],
-               "azure": ["PISA_MIRROR_AZURE_CONN"], "gdrive": ["PISA_MIRROR_GDRIVE_SA"],
-               "sftp": ["PISA_MIRROR_SFTP_PASS"], "ftp": ["PISA_MIRROR_FTP_PASS"]}
-MIRROR_CAMPOS = ("proveedor", "host", "puerto", "bucket", "ruta", "usuario")
-
-
-def mirror_cfg():
-    try:
-        return json.load(open(MIRROR))
-    except Exception:
-        return {}
-
-
-def mirror_guarda(c):
-    json.dump(c, open(MIRROR, "w"))
-
-
-def mirror_cred(p):
-    ks = MIRROR_CRED.get(p, [])
-    return bool(ks) and all(os.environ.get(k, "").strip() for k in ks)
-
-
-def mirror_destino(c):
-    p = c.get("proveedor")
-    ruta = (c.get("ruta") or "").lstrip("/")
-    if p == "s3":
-        return "s3://%s/%s" % (c.get("bucket", ""), ruta)
-    if p == "azure":
-        return "az://%s/%s" % (c.get("bucket", ""), ruta)
-    if p == "gdrive":
-        return "gdrive:" + (c.get("ruta") or "/")
-    puerto = (":" + str(c.get("puerto"))) if c.get("puerto") else ""
-    return "%s://%s%s/%s" % (p, c.get("host", ""), puerto, ruta)
-
-
-def mirror_estado():
-    c = mirror_cfg()
-    p = c.get("proveedor")
-    if not p:
-        return {"configurado": False, "proveedor": None, "estado": "sin configurar",
-                "motivo": "no hay replica configurada", "destino": "", "campos": c}
-    d = {"configurado": True, "proveedor": p, "nombre": MIRROR_PROV.get(p, p),
-         "destino": mirror_destino(c), "campos": {k: c.get(k, "") for k in MIRROR_CAMPOS}}
-    if not mirror_cred(p):
-        d.update(estado="sin credencial",
-                 motivo="la credencial del proveedor no esta en el entorno; se guarda aparte, nunca en la consola")
-    elif c.get("prueba", {}).get("ok"):
-        d.update(estado="probado OK", motivo="ultima prueba: " + (c["prueba"].get("detalle") or "correcta"))
-    elif c.get("prueba"):
-        d.update(estado="fallo la ultima prueba", motivo=c["prueba"].get("motivo", ""))
-    else:
-        d.update(estado="configurado, sin probar", motivo="falta probar la conexion")
-    return d
-
-
-def mirror_probar():
-    c = mirror_cfg()
-    p = c.get("proveedor")
-    if not p:
-        return {"ok": False, "motivo": "sin configurar"}
-    if not mirror_cred(p):
-        return {"ok": False, "motivo": "sin credencial del proveedor en el entorno"}
-    try:
-        if p == "s3":
-            import boto3
-            cl = boto3.client("s3", endpoint_url=(c.get("host") or None),
-                              aws_access_key_id=os.environ["PISA_MIRROR_S3_KEY_ID"],
-                              aws_secret_access_key=os.environ["PISA_MIRROR_S3_SECRET"])
-            cl.head_bucket(Bucket=c.get("bucket", ""))
-            return {"ok": True, "detalle": "bucket accesible"}
-        if p == "ftp":
-            import ftplib
-            f = ftplib.FTP(c.get("host", ""), timeout=15)
-            f.login(c.get("usuario") or "anonymous", os.environ["PISA_MIRROR_FTP_PASS"])
-            if c.get("ruta"):
-                f.cwd(c["ruta"])
-            f.quit()
-            return {"ok": True, "detalle": "conexion y carpeta OK"}
-        if p == "sftp":
-            import paramiko
-            t = paramiko.Transport((c.get("host", ""), int(c.get("puerto") or 22)))
-            t.connect(username=c.get("usuario"), password=os.environ["PISA_MIRROR_SFTP_PASS"])
-            s = paramiko.SFTPClient.from_transport(t)
-            s.listdir(c.get("ruta") or "/")
-            t.close()
-            return {"ok": True, "detalle": "conexion y carpeta OK"}
-        return {"ok": False, "motivo": "la prueba automatica para %s todavia no esta implementada" % MIRROR_PROV.get(p, p)}
-    except Exception as e:
-        return {"ok": False, "motivo": str(e)[:200]}
+def gcs_resumen():
+    """Etiqueta corta para la tabla de destinos, derivada del chequeo autenticado."""
+    v = gcs_completo()
+    if not v["configurado"]:
+        return "Sin configurar"
+    return "Conectado" if v["alcanzable"] else "Sin conexión"
 
 
 def state_for(u):
@@ -303,7 +261,7 @@ def state_for(u):
     d = {"user": {"name": u["name"], "role": u["role"], "perms": p}, "job": JOB, "backups": STATE["backups"],
          "approvals": STATE["approvals"], "system": {"sid": "HXE", "tenant": "HXE", "mb": db_size_mb()},
          "dests": [{"n": "Google Cloud Storage (bucket del POC)", "t": "Principal · Backint",
-                    "loc": "gs://%s (us-central1)" % GCS_BUCKET, "st": gcs_estado(),
+                    "loc": "gs://%s (us-central1)" % GCS_BUCKET, "st": gcs_resumen(),
                     "lock": "Retención 1 día (política del bucket en el POC)"},
                    {"n": "SFTP del Codespace", "t": "Copia secundaria", "loc": "sftp://localhost:2223/hana",
                     "st": "Conectado", "lock": "Sin candado"},
@@ -357,6 +315,7 @@ class H(BaseHTTPRequestHandler):
             return self.send(400, {"error": "falta el nombre del objeto"})
         tok = gcs_token()
         if not tok:
+            GCS_ULT.update(nombre=name, ok=False, bytes=0, t=int(time.time()), error="sin llave de servicio")
             return self.send(200, {"error": "sin configurar: no hay llave de servicio para el bucket"})
         url = "https://storage.googleapis.com/storage/v1/b/%s/o/%s?alt=media" % (
             GCS_BUCKET, urllib.parse.quote(name, safe=""))
@@ -371,12 +330,16 @@ class H(BaseHTTPRequestHandler):
                     self.send_header("Content-Length", ln)
                 self.send_header("Cache-Control", "no-store")
                 self.end_headers()
+                enviado = 0
                 while True:
                     b = r.read(65536)
                     if not b:
                         break
+                    enviado += len(b)
                     self.wfile.write(b)
+                GCS_ULT.update(nombre=name, ok=True, bytes=enviado, t=int(time.time()), error="")
         except Exception as e:
+            GCS_ULT.update(nombre=name, ok=False, bytes=0, t=int(time.time()), error=str(e)[:160])
             return self.send(502, {"error": "no se pudo bajar el objeto", "detalle": str(e)[:200]})
 
     def do_GET(self):
@@ -390,7 +353,7 @@ class H(BaseHTTPRequestHandler):
             return self.send(200, state_for(u)) if u else self.send(401, {"error": "login"})
         if q == "/api/bucket":
             u = self.user()
-            return self.send(200, gcs_listar()) if u else self.send(401, {"error": "login"})
+            return self.send(200, gcs_completo()) if u else self.send(401, {"error": "login"})
         if q == "/api/mirror":
             u = self.user()
             return self.send(200, mirror_estado()) if u else self.send(401, {"error": "login"})
