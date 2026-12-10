@@ -33,10 +33,14 @@ JSON
 rm -f "$AGENT_DST/parameters.txt"
 
 # El wrapper backint escribe java_std.log y java_err.log en el directorio actual, que
-# dentro del contenedor no es escribible por hxeadm: los redirigimos al propio agente.
-sed -i "s#>java_std.log#>$AGENT_DST/java_std.log#;s#>java_err.log#>$AGENT_DST/java_err.log#" "$AGENT_DST/backint"
+# dentro del contenedor no es escribible por hxeadm (uid 12000): moría antes de arrancar
+# Java y HANA reportaba "No additional information was received". Los redirigimos al
+# propio directorio del agente, usando la ruta que tiene DENTRO del contenedor.
+AGENTE_EN_CONTENEDOR=/usr/sap/$SID/SYS/global/hdb/opt/backint/backint-gcs
+sed -i "s#>java_std.log#>$AGENTE_EN_CONTENEDOR/java_std.log#;s#>java_err.log#>$AGENTE_EN_CONTENEDOR/java_err.log#" "$AGENT_DST/backint"
 
-cp /usr/sap/$SID/SYS/global/hdb/opt/hdbbackint /opt/bg/hdbbackint
+# HANA no ejecuta el backint del agente: ejecuta hdbbackint, que es una copia del wrapper.
+cp "$AGENT_DST/backint" /opt/bg/hdbbackint
 chmod +x "$AGENT_DST/backint" /opt/bg/hdbbackint
 chmod -R 777 "$AGENT_DST"
 
