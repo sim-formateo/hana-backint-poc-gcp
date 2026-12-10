@@ -24,6 +24,19 @@ publish() { # publish <archivo>... en la rama codespace-log (solo si hay token)
 }
 step() { echo "[$(date +%T)] $*"; cp $LOG $W/boot-log.txt; publish $W/boot-log.txt; }
 step "inicio"
+# El puerto 8080 vuelve a privado en cada reinicio del Codespace (politica de Codespaces).
+# Se repone en publico aqui, al principio, para que el hub llegue en cuanto el API levante.
+CS_NAME=$(grep -m1 '^CODESPACE_NAME=' /workspaces/.codespaces/shared/.env 2>/dev/null | cut -d= -f2)
+TOK_PUERTO="${CODESPACES_PORTS_TOKEN:-${GITHUB_TOKEN:-}}"
+if [ -n "$TOK_PUERTO" ] && [ -n "$CS_NAME" ] && command -v gh >/dev/null 2>&1; then
+  export GH_TOKEN=$TOK_PUERTO
+  for i in 1 2 3 4 5 6; do
+    if gh codespace ports visibility 8080:public -c "$CS_NAME" >/dev/null 2>&1; then step "puerto 8080 en publico"; break; fi
+    sleep 10
+  done
+else
+  step "aviso: sin token de GitHub no puedo reponer el puerto 8080 en publico"
+fi
 [ -f $W/hana.pw ] || python3 -c "import secrets,string;a=string.ascii_letters+string.digits;print('Aa1'+''.join(secrets.choice(a) for _ in range(16)))" > $W/hana.pw
 HP=$(cat $W/hana.pw)
 sudo mkdir -p /tmp/data/hxe/backup /tmp/data/dest/sftp /tmp/data/dest/s3 && sudo chmod -R 777 /tmp/data
@@ -80,19 +93,6 @@ CS_NAME=$(grep -m1 '^CODESPACE_NAME=' /workspaces/.codespaces/shared/.env 2>/dev
 U="https://${CS_NAME:-pisa-hana-real-j47x6vv94rr2prg}-8080.app.github.dev"
 echo "{\"api\":\"$U\",\"t\":\"$(date -u +%FT%TZ)\"}" > $W/endpoint.json
 step "listo: $U"
-# El puerto 8080 vuelve a privado en cada reinicio del Codespace (politica de Codespaces).
-# Si el entorno trae un token con permiso sobre el Codespace, se vuelve a poner en publico aqui.
-# El secreto dedicado se llama CODESPACES_PORTS_TOKEN; si no esta, se intenta con GITHUB_TOKEN.
-TOK_PUERTO="${CODESPACES_PORTS_TOKEN:-${GITHUB_TOKEN:-}}"
-if [ -n "$TOK_PUERTO" ] && command -v gh >/dev/null 2>&1; then
-  export GH_TOKEN=$TOK_PUERTO
-  for i in 1 2 3 4 5 6; do
-    if gh codespace ports visibility 8080:public -c "$CS_NAME" >/dev/null 2>&1; then step "puerto 8080 en publico"; break; fi
-    sleep 10
-  done
-else
-  step "aviso: sin token de GitHub no puedo reponer el puerto 8080 en publico"
-fi
 # mantener vivo y re-publicar el estado
 while true; do
   sleep 120
