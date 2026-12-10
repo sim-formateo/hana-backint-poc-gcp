@@ -66,3 +66,13 @@ El log completo queda en la VM en `/var/log/pisa-setup.log`.
 - Capturar la consola de Cloud Storage con los objetos del respaldo.
 - Documentar el gasto real de la consola de facturación cuando se actualice.
 - Registro en SAP y demo SHINE (después del respaldo real).
+
+## 7. Incidente y corrección: permisos de /hana/mounts
+
+| Hora | Qué pasó | Evidencia |
+| --- | --- | --- |
+| 20:45 | El contenedor de HANA arrancó pero se detuvo al comprobar el montaje. | `docker logs hxe`: `ERROR: Insufficient permissions on /hana/mounts. Required permissions: rwx` |
+| 21:15 | Se corrigió el script: `chmod -R 777 /hana/data/hxe` antes de arrancar el contenedor, y además el script ahora aborta con mensaje claro si detecta ese error o si HANA no arranca en 30 minutos, en lugar de seguir como si nada. | Commit `61b2856` en el repositorio. |
+| 21:16 | Se relanzó el script en la misma VM (la imagen ya estaba descargada, así que fue inmediato). | Log: `[03:16:59] arrancando HANA`, contenedor `6c8e79a7d32...` |
+
+Lección para la documentación: el directorio que se monta dentro del contenedor de HANA Express debe ser escribible por el usuario `hxeadm` (UID 1001); con permisos de root solamente, HANA no arranca.
