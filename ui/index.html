@@ -97,7 +97,7 @@ const _d=()=>{if(REAL)document.querySelectorAll('.demo').forEach(e=>{e.textConte
 /* ===== Modo real: si hay API disponible, reemplaza los datos simulados ===== */
 let API=null,TOKEN=null,REAL=false;
 async function findApi(){try{const r=await fetch('https://raw.githubusercontent.com/sim-formateo/hana-backint-poc-gcp/codespace-log/endpoint.json?t='+Date.now(),{cache:'no-store'});const e=await r.json();if(!e.api)return;const h=await fetch(e.api+'/api/health',{cache:'no-store'});if(h.ok){API=e.api;REAL=true}}catch(e){}}
-if(location.hostname!='sim-formateo.github.io'&&location.protocol.startsWith('http')&&!new URLSearchParams(location.search).get('as')){API=location.origin;REAL=true}
+if(location.hostname!='sim-formateo.github.io'&&location.protocol.startsWith('http')&&!new URLSearchParams(location.search).get('as')){API=location.origin+location.pathname.replace(/\/+$/,'');REAL=true}
 async function api(path,body){const o={headers:{'Authorization':'Bearer '+TOKEN}};if(body!==undefined){o.method='POST';o.headers['Content-Type']='application/json';o.body=JSON.stringify(body)}const r=await fetch(API+path,o);if(r.status==401){TOKEN=null;S.user=null;login();throw 0}return r.json()}
 const login0=login;
 function mapState(d){S.user={name:d.user.name,role:d.user.role};S.backups=d.backups.map(b=>({id:b.id,t:b.t,type:b.type,db:'HXE (tenant HXE)',gb:b.gb,min:b.min,ok:b.ok,dests:['HANA (archivos)'].concat(Object.keys(b.dests).filter(k=>b.dests[k])),until:b.until,name:b.name}));S.dests=d.dests.map(x=>({n:x.n,t:x.t||'Real',loc:x.loc,st:x.st||'Conectado',lock:x.lock}));S.approvals=d.approvals;if(d.audit)S.audit=d.audit;S.sysmb=d.system.mb;const j=d.job;job=j&&j.active?{p:j.p||0,txt:'BACKUP DATA FOR HXE USING FILE · '+(j.name||''),stage:j.stage||''}:null;S.lastJob=j}
