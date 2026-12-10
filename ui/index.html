@@ -116,17 +116,52 @@ const _d=()=>{if(REAL)document.querySelectorAll('.demo').forEach(e=>{e.textConte
 let API=null,TOKEN=null,REAL=false;
 async function findApi(){try{const r=await fetch('https://raw.githubusercontent.com/sim-formateo/hana-backint-poc-gcp/codespace-log/endpoint.json?t='+Date.now(),{cache:'no-store'});const e=await r.json();if(!e.api)return;const h=await fetch(e.api+'/api/health',{cache:'no-store'});if(h.ok){API=e.api;REAL=true}}catch(e){}}
 if(location.hostname!='sim-formateo.github.io'&&location.protocol.startsWith('http')&&!new URLSearchParams(location.search).get('as')){API=location.origin;REAL=true}
-async function api(path,body){const o={headers:{'Authorization':'Bearer '+TOKEN}};if(body!==undefined){o.method='POST';o.headers['Content-Type']='application/json';o.body=JSON.stringify(body)}const r=await fetch(API+path,o);if(r.status==401){TOKEN=null;S.user=null;login();throw 0}return r.json()}
+const CS_PISA='pisa-hana-real-j47x6vv94rr2prg';
+function apiCaido(motivo){
+  const app=document.getElementById('app'); if(!app) return;
+  app.innerHTML=`<div class="login"><div class="card" style="max-width:660px;text-align:left">
+  <h2 class="pt">No se pudo hablar con el API del ambiente</h2>
+  <div class="sub" style="margin:8px 0 0">${motivo}</div>
+  <div class="sub" style="margin:12px 0 4px">Qué revisar, en este orden:</div>
+  <ol class="sub" style="margin:0 0 0 18px">
+    <li>Que el Codespace esté encendido (si está apagado, el puerto no existe).</li>
+    <li>Que el puerto 8080 esté en público: en cada arranque vuelve a private. Se abre con:</li>
+  </ol>
+  <pre style="background:#0d1b2a;color:#d6e4f0;padding:10px;border-radius:6px;overflow:auto;margin:8px 0">gh codespace ports visibility 8080:public -c ${CS_PISA}</pre>
+  <div class="sub">Ese comando pide GitHub CLI con permiso de codespaces. Mientras el puerto siga en private, GitHub pide iniciar sesión antes de llegar al API y la consola no puede leer nada.</div>
+  <div class="toolbar" style="margin-top:12px"><button onclick="location.reload()">Reintentar</button></div>
+  </div></div>`;
+  TOKEN=null; S.user=null;
+}
+async function api(path,body){
+  const o={headers:{'Authorization':'Bearer '+TOKEN}};
+  if(body!==undefined){o.method='POST';o.headers['Content-Type']='application/json';o.body=JSON.stringify(body)}
+  let r;
+  try{ r=await fetch(API+path,o) }catch(e){ apiCaido('No hubo respuesta de red desde el navegador hasta '+API+'.'); throw 'api' }
+  const ct=(r.headers.get('content-type')||'');
+  if(!ct.includes('json')){
+    if(r.status===401||r.status===403) apiCaido('El puerto 8080 del Codespace está en private: GitHub pide iniciar sesión antes de llegar al API (HTTP '+r.status+').');
+    else if(r.status===502||r.status===503||r.status===504) apiCaido('El API no respondió (HTTP '+r.status+'): el Codespace puede estar arrancando o el puerto cerrado.');
+    else apiCaido('El API devolvió una página en vez de datos (HTTP '+r.status+').');
+    throw 'api';
+  }
+  if(r.status==401){TOKEN=null;S.user=null;login();throw 0}
+  return r.json()
+}
 const login0=login;
 function mapState(d){S.user={name:d.user.name,role:d.user.role};S.backups=d.backups.map(b=>({id:b.id,t:b.t,type:b.type,db:'HXE (tenant HXE)',gb:b.gb,min:b.min,ok:b.ok,dests:['HANA (archivos)'].concat(Object.keys(b.dests).filter(k=>b.dests[k])),until:b.until,name:b.name}));S.dests=d.dests.map(x=>({n:x.n,t:x.t||'Real',loc:x.loc,st:x.st||'Conectado',lock:x.lock}));S.approvals=d.approvals;if(d.audit)S.audit=d.audit;S.sysmb=d.system.mb;const j=d.job;job=j&&j.active?{p:j.p||0,txt:'BACKUP DATA FOR HXE USING FILE · '+(j.name||''),stage:j.stage||''}:null;S.lastJob=j}
 async function refresh(){const d=await api('/api/state?t='+Date.now());mapState(d)}
 login=function(){if(!REAL)return login0();$('#app').innerHTML=`<div class="login"><div class="card"><h2 class="pt">Consola de Respaldos</h2><div class="sub">SAP HANA Express · datos reales</div><label>Usuario</label><input id="lu" autocapitalize="none"><label>Contraseña</label><input id="lp" type="password"><div style="margin-top:14px"><button onclick="doLogin()" style="width:100%">Iniciar sesión</button></div><p class="sub" id="lerr" style="margin-top:12px"></p></div></div>`};
 doLogin=async function(){if(!REAL){S.user=USERS.find(u=>u.u==$('#lu').value);S.page='home';logA('Inicio de sesión');return shell()}
- const r=await fetch(API+'/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({u:$('#lu').value.trim(),p:$('#lp').value})});if(!r.ok){$('#lerr').textContent='Usuario o contraseña incorrectos';return}TOKEN=(await r.json()).token;S.page='home';await refresh();shell();startPoll()};
+ let r;
+ try{ r=await fetch(API+'/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({u:$('#lu').value.trim(),p:$('#lp').value})}) }catch(e){ apiCaido('No hubo respuesta de red desde el navegador hasta '+API+'.'); return }
+ if(!(r.headers.get('content-type')||'').includes('json')){ apiCaido((r.status===401||r.status===403)?'El puerto 8080 del Codespace está en private: GitHub pide iniciar sesión antes de llegar al API (HTTP '+r.status+').':'El API devolvió una página en vez de datos (HTTP '+r.status+').'); return }
+ if(!r.ok){$('#lerr').textContent='Usuario o contraseña incorrectos';return}TOKEN=(await r.json()).token;S.page='home';await refresh();shell();startPoll()};
 logout=function(){TOKEN=null;S.user=null;if(REAL)location.reload();else login()};
 const logA0=logA;logA=function(a){if(!REAL)logA0(a)};
 const save0=save;save=function(){if(!REAL)save0()};
-function startPoll(){setInterval(async()=>{if(!TOKEN)return;try{await refresh();if(document.getElementById('main')&&!document.querySelector('select:focus,input:focus'))view()}catch(e){}},3000)}
+let pollCaido=false;
+function startPoll(){setInterval(async()=>{if(!TOKEN||pollCaido)return;try{await refresh();pollCaido=false;if(document.getElementById('main')&&!document.querySelector('select:focus,input:focus'))view()}catch(e){if(e==='api')pollCaido=true}},3000)}
 runBackup=async function(){const r=await api('/api/backup',{});if(r.error)return alert(r.error);await refresh();view()};
 restStart=async function(){const id=+$('#rv').value,mode=$('#rm').value;S.rest={s:2,id,mode,v:0};view();const r=await api('/api/restore',{id,mode});if(r.pending){S.rest={s:3,mode:'prod',id}}else{S.rest={s:2,id,mode,res:r.steps||[],v:5}}await refresh();view()};
 appr=async function(i,ok){await api('/api/approve',{i,ok});await refresh();view()};
