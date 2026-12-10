@@ -54,6 +54,7 @@ HP="$(cat $PW_FILE)"
 
 # --------------------------------------------------------- 4. HANA Express
 mkdir -p /hana/data/hxe
+chmod -R 777 /hana/data/hxe
 echo "{\"master_password\":\"$HP\"}" > /hana/data/hxe/password.json
 chmod 644 /hana/data/hxe/password.json
 
@@ -67,10 +68,15 @@ docker run -d --name hxe -h hxehost -v /hana/data/hxe:/hana/mounts \
   saplabs/hanaexpress:latest \
   --passwords-url file:///hana/mounts/password.json --agree-to-sap-license 2>&1 | tail -1
 
+STARTED=0
 for i in $(seq 1 120); do
-  docker logs hxe 2>&1 | grep -q "Startup finished" && break
+  if docker logs hxe 2>&1 | grep -q "Startup finished"; then STARTED=1; break; fi
+  if docker logs hxe 2>&1 | grep -q "Insufficient permissions"; then
+    echo "ERROR: el contenedor no puede escribir en /hana/mounts"; docker logs hxe 2>&1 | tail -5; exit 1
+  fi
   sleep 15
 done
+if [ "$STARTED" != 1 ]; then echo "ERROR: HANA no arranco en 30 min"; docker logs hxe 2>&1 | tail -10; exit 1; fi
 rm -f /hana/data/hxe/password.json
 docker logs hxe 2>&1 | tail -3
 docker exec hxe bash -lc "/usr/sap/$SID/HDB90/exe/hdbsql -i 90 -d $SID -u SYSTEM -p '$HP' -x -a 'select version from dummy'" \
