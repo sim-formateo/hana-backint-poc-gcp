@@ -22,10 +22,23 @@ step() { echo "[$(date +%T)] $*"; }
 step "preparando $AGENT_DST"
 mkdir -p /opt/bg
 if [ ! -d "$AGENT_DST" ]; then cp -r "$AGENT_SRC" /opt/bg/; fi
-cp "$AGENT_SRC/parameters.txt" "$AGENT_DST/parameters.txt"
-printf '#BUCKET %s\n' "$BUCKET" > "$AGENT_DST/parameters.txt"
+
+# El archivo de configuración del agente 1.0.33 es parameters.json (no parameters.txt).
+cat > "$AGENT_DST/parameters.json" <<JSON
+{
+  "bucket": "$BUCKET",
+  "log_to_cloud": true
+}
+JSON
+rm -f "$AGENT_DST/parameters.txt"
+
+# El wrapper backint escribe java_std.log y java_err.log en el directorio actual, que
+# dentro del contenedor no es escribible por hxeadm: los redirigimos al propio agente.
+sed -i "s#>java_std.log#>$AGENT_DST/java_std.log#;s#>java_err.log#>$AGENT_DST/java_err.log#" "$AGENT_DST/backint"
+
 cp /usr/sap/$SID/SYS/global/hdb/opt/hdbbackint /opt/bg/hdbbackint
 chmod +x "$AGENT_DST/backint" /opt/bg/hdbbackint
+chmod -R 777 "$AGENT_DST"
 
 # 2. Password para el arranque del contenedor
 printf '{"master_password":"%s"}' "$PW" > /hana/data/hxe/password.json
@@ -54,7 +67,7 @@ run_sql() { docker exec hxe bash -lc "$HSQL -d $1 \"$2\""; }
 
 # 4. global.ini [backup] en el tenant
 step "configurando global.ini"
-P=$AGENT_DST/parameters.txt
+P=$AGENT_DST/parameters.json
 run_sql HXE "ALTER SYSTEM ALTER CONFIGURATION ('global.ini','SYSTEM') SET ('backup','catalog_backup_parameter_file') = '$P' WITH RECONFIGURE"
 run_sql HXE "ALTER SYSTEM ALTER CONFIGURATION ('global.ini','SYSTEM') SET ('backup','catalog_backup_using_backint') = 'true' WITH RECONFIGURE"
 run_sql HXE "ALTER SYSTEM ALTER CONFIGURATION ('global.ini','SYSTEM') SET ('backup','data_backup_parameter_file') = '$P' WITH RECONFIGURE"
@@ -65,11 +78,15 @@ run_sql HXE "ALTER SYSTEM ALTER CONFIGURATION ('global.ini','SYSTEM') SET ('back
 TS=$(date +%Y%m%d_%H%M%S)
 step "respaldo PISA_$TS"
 run_sql HXE "BACKUP DATA USING BACKINT ('PISA_$TS')"
-run_sql HXE "SELECT BACKUP_ID, STATE_NAME, SIZE FROM M_BACKUP_CATALOG ORDER BY SYS_START_TIME DESC LIMIT 3"
+run_sql HXE "SELECT BACKUP_ID, STATE_NAME FROM M_BACKUP_CATALOG ORDER BY SYS_START_TIME DESC LIMIT 3"
+
+step "log del agente"
+tail -n 15 "$AGENT_DST/java_std.log" 2>/dev/null
+tail -n 15 "$AGENT_DST/java_err.log" 2>/dev/null
 
 # 6. Objetos en el bucket
 step "objetos en el bucket"
 TOKEN=$(curl -s -H 'Metadata-Flavor: Google' http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token | python3 -c 'import sys,json;print(json.load(sys.stdin)["access_token"])')
-curl -s -H "Authorization: Bearer $TOKEN" "https://storage.googleapis.com/storage/v1/b/$BUCKET/o?maxResults=50" | head -c 2000
+curl -s -H "Authorization: Bearer $TOKEN" "https://storage.googleapis.com/storage/v1/b/$BUCKET/o?maxResults=50" | head -c 3000
 
 step "listo $(date -Is)"
