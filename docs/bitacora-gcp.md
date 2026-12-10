@@ -96,3 +96,7 @@ Fuentes: [formato del agente legacy](https://docs.cloud.google.com/sap/docs/sap-
 ## 10. Cierre de publicación (10 de diciembre)
 
 El repositorio y su sitio de demostración siguen públicos. La documentación vigente solo incluye datos técnicos del POC. Antes de publicar bitácoras, capturas o salidas de comandos, revisar que no incluyan datos de cuentas, facturación ni credenciales. Se actualizó la versión vigente sin reescribir el historial de Git.
+
+## 11. Cierre de la prueba en contenedor (10 de diciembre, 12:07 CST)
+
+La VM de la prueba en Docker se detuvo y conservó su disco. No se verificó ningún objeto de respaldo HANA antes del cierre. El siguiente intento está planteado con HANA nativo y Google Cloud Agent for SAP sin llave; ver [procedimiento de prueba en HANA nativo](backint-hana-nativo.md). El procedimiento no sustituye la verificación de SHINE, del backup ni de la restauración.
