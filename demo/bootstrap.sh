@@ -50,15 +50,15 @@ print(t["tunnelId"]); print(t["clusterId"]); print(t["managePortsAccessToken"])'
     -H 'Content-Type: application/json;charset=UTF-8' -H 'If-None-Match: *' \
     -d '{"portNumber":8080,"labels":["UserForwardedPort"],"protocol":"http","accessControl":{"entries":[{"type":"Anonymous","subjects":[],"scopes":["connect"]}]},"portForwardingUris":null,"inspectionUri":""}' "$u" 2>/dev/null
 }
-abrir_puerto() { # abre_puerto <etiqueta> ; reintenta y deja el resultado en el log
-  local c="" i
-  if [ -z "$TOK_PUERTO" ] || [ -z "$CS_NAME" ]; then step "aviso: sin token de GitHub no puedo reponer el puerto 8080 en publico ($1)"; return 0; fi
-  for i in 1 2 3 4 5 6; do
-    c=$(puerto_publico)
-    [ "$c" = "201" ] && { step "puerto 8080 en publico ($1)"; return 0; }
-    sleep 10
-  done
-  step "aviso: no pude poner el puerto 8080 en publico ($1): respuesta ${c:-ninguna}"
+abrir_puerto() { # abre_puerto <etiqueta>: un intento y aviso honesto si no se puede
+  local c=""
+  if [ -z "$TOK_PUERTO" ] || [ -z "$CS_NAME" ]; then step "puerto 8080: sin token, se queda como este ($1)"; return 0; fi
+  c=$(puerto_publico)
+  if [ "$c" = "201" ]; then step "puerto 8080 en publico ($1)"; return 0; fi
+  # Medido el 10 dic: desde dentro de la propia codespace, la API de GitHub no devuelve
+  # connection.tunnelProperties (ni con internal=true&refresh=true), asi que no hay token de
+  # tunel con el que reponer el puerto. Este intento solo sirve si algun dia lo devuelve.
+  step "puerto 8080 en private: no se puede reponer desde dentro (respuesta ${c:-ninguna}). Se repone desde fuera con: gh codespace ports visibility 8080:public -c $CS_NAME"
 }
 abrir_puerto "inicio"
 [ -f $W/hana.pw ] || python3 -c "import secrets,string;a=string.ascii_letters+string.digits;print('Aa1'+''.join(secrets.choice(a) for _ in range(16)))" > $W/hana.pw
@@ -127,7 +127,6 @@ sudo pkill -f "demo/app.py" >/dev/null 2>&1
 nohup sudo -E python3 $ROOT/demo/app.py > $W/app.log 2>&1 &
 for i in $(seq 1 15); do curl -s -o /dev/null localhost:8081/ && break; sleep 2; done
 step "aplicación ERP en 8081: $(curl -s -o /dev/null -w '%{http_code}' localhost:8081/)"
-abrir_puerto "con el API arriba"
 # URL estable: el puerto 8080 del Codespace en publico (sin tuneles de terceros).
 # El nombre del Codespace sale del archivo de entorno de Codespaces; si no esta, se usa el conocido.
 CS_NAME=$(grep -m1 '^CODESPACE_NAME=' /workspaces/.codespaces/shared/.env 2>/dev/null | cut -d= -f2)
