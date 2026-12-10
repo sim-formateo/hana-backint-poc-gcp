@@ -26,17 +26,41 @@ step() { echo "[$(date +%T)] $*"; cp $LOG $W/boot-log.txt; publish $W/boot-log.t
 step "inicio"
 # El puerto 8080 vuelve a privado en cada reinicio del Codespace (politica de Codespaces).
 # Se repone en publico aqui, al principio, para que el hub llegue en cuanto el API levante.
-CS_NAME=$(grep -m1 '^CODESPACE_NAME=' /workspaces/.codespaces/shared/.env 2>/dev/null | cut -d= -f2)
-TOK_PUERTO="${CODESPACES_PORTS_TOKEN:-${GITHUB_TOKEN:-}}"
-if [ -n "$TOK_PUERTO" ] && [ -n "$CS_NAME" ] && command -v gh >/dev/null 2>&1; then
-  export GH_TOKEN=$TOK_PUERTO
+# El token llega como secreto de Codespaces: en el entorno del postStart no siempre esta,
+# pero Codespaces lo deja escrito en /workspaces/.codespaces/shared/.env, asi que se lee de ahi.
+ENVF=/workspaces/.codespaces/shared/.env
+CS_NAME=$(grep -m1 '^CODESPACE_NAME=' $ENVF 2>/dev/null | cut -d= -f2)
+TOK_PUERTO="${CODESPACES_PORTS_TOKEN:-}"
+[ -n "$TOK_PUERTO" ] || TOK_PUERTO=$(grep -m1 '^CODESPACES_PORTS_TOKEN=' $ENVF 2>/dev/null | cut -d= -f2-)
+[ -n "$TOK_PUERTO" ] || TOK_PUERTO="${GITHUB_TOKEN:-}"
+# Se usa la API de tuneles que hay detras de "gh codespace ports visibility" (DELETE + PUT del
+# puerto con acceso anonimo). Se hace con curl porque gh, dentro del contenedor, se queda colgado.
+puerto_publico() {
+  local j vals tid cl mt u
+  j=$(curl -s -m 20 -H "Authorization: Bearer $TOK_PUERTO" -H 'Accept: application/vnd.github+json' \
+        "https://api.github.com/user/codespaces/$CS_NAME?internal=true&refresh=true" 2>/dev/null)
+  vals=$(printf '%s' "$j" | python3 -c 'import sys,json
+t=json.load(sys.stdin)["connection"]["tunnelProperties"]
+print(t["tunnelId"]); print(t["clusterId"]); print(t["managePortsAccessToken"])' 2>/dev/null)
+  tid=$(printf '%s\n' "$vals" | sed -n 1p); cl=$(printf '%s\n' "$vals" | sed -n 2p); mt=$(printf '%s\n' "$vals" | sed -n 3p)
+  [ -n "$tid" ] && [ -n "$cl" ] && [ -n "$mt" ] || { echo "sin-datos"; return 0; }
+  u="https://$cl.rel.tunnels.api.visualstudio.com/tunnels/$tid/ports/8080?includePorts=true&api-version=2023-09-27-preview"
+  curl -s -m 20 -o /dev/null -X DELETE -H "Authorization: Tunnel $mt" "$u" 2>/dev/null
+  curl -s -m 20 -o /dev/null -w '%{http_code}' -X PUT -H "Authorization: Tunnel $mt" \
+    -H 'Content-Type: application/json;charset=UTF-8' -H 'If-None-Match: *' \
+    -d '{"portNumber":8080,"labels":["UserForwardedPort"],"protocol":"http","accessControl":{"entries":[{"type":"Anonymous","subjects":[],"scopes":["connect"]}]},"portForwardingUris":null,"inspectionUri":""}' "$u" 2>/dev/null
+}
+abrir_puerto() { # abre_puerto <etiqueta> ; reintenta y deja el resultado en el log
+  local c="" i
+  if [ -z "$TOK_PUERTO" ] || [ -z "$CS_NAME" ]; then step "aviso: sin token de GitHub no puedo reponer el puerto 8080 en publico ($1)"; return 0; fi
   for i in 1 2 3 4 5 6; do
-    if gh codespace ports visibility 8080:public -c "$CS_NAME" >/dev/null 2>&1; then step "puerto 8080 en publico"; break; fi
+    c=$(puerto_publico)
+    [ "$c" = "201" ] && { step "puerto 8080 en publico ($1)"; return 0; }
     sleep 10
   done
-else
-  step "aviso: sin token de GitHub no puedo reponer el puerto 8080 en publico"
-fi
+  step "aviso: no pude poner el puerto 8080 en publico ($1): respuesta ${c:-ninguna}"
+}
+abrir_puerto "inicio"
 [ -f $W/hana.pw ] || python3 -c "import secrets,string;a=string.ascii_letters+string.digits;print('Aa1'+''.join(secrets.choice(a) for _ in range(16)))" > $W/hana.pw
 HP=$(cat $W/hana.pw)
 sudo mkdir -p /tmp/data/hxe/backup /tmp/data/dest/sftp /tmp/data/dest/s3 && sudo chmod -R 777 /tmp/data
@@ -87,6 +111,7 @@ sudo pkill -f "demo/app.py" >/dev/null 2>&1
 nohup sudo -E python3 $ROOT/demo/app.py > $W/app.log 2>&1 &
 for i in $(seq 1 15); do curl -s -o /dev/null localhost:8081/ && break; sleep 2; done
 step "aplicación ERP en 8081: $(curl -s -o /dev/null -w '%{http_code}' localhost:8081/)"
+abrir_puerto "con el API arriba"
 # URL estable: el puerto 8080 del Codespace en publico (sin tuneles de terceros).
 # El nombre del Codespace sale del archivo de entorno de Codespaces; si no esta, se usa el conocido.
 CS_NAME=$(grep -m1 '^CODESPACE_NAME=' /workspaces/.codespaces/shared/.env 2>/dev/null | cut -d= -f2)
