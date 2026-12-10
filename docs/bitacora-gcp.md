@@ -76,3 +76,56 @@ El log completo queda en la VM en `/var/log/pisa-setup.log`.
 | 21:16 | Se relanzó el script en la misma VM (la imagen ya estaba descargada, así que fue inmediato). | Log: `[03:16:59] arrancando HANA`, contenedor `6c8e79a7d32...` |
 
 Lección para la documentación: el directorio que se monta dentro del contenedor de HANA Express debe ser escribible por el usuario `hxeadm` (UID 1001); con permisos de root solamente, HANA no arranca.
+
+## 8. Diagnóstico: por qué el primer respaldo falló
+
+El primer intento de `BACKUP DATA USING BACKINT` terminó con código 1 y el bucket quedó vacío. HANA reportó:
+
+```
+447: backup could not be completed: [110507] Backint exited with exit code 1 instead of 0.
+console output: No additional information was received,
+[110203] Not all data could be written to /usr/sap/HXE/SYS/global/hdb/backint/DB_HXE/PISA_..._databackup_0_1.
+Expected to write 4096, but wrote 0 bytes
+```
+
+El mensaje "No additional information was received" significa que el programa de Backint murió sin imprimir nada. Al revisar el agente aparecieron dos causas independientes:
+
+### 8.1 El agente no lee `parameters.txt`, lee `parameters.json`
+
+La versión 1.0.33 del agente de Google espera un archivo JSON:
+
+```json
+{
+  "bucket": "pisa-hana-backint-poc-backups",
+  "log_to_cloud": true
+}
+```
+
+Lo que había escrito antes (`#BUCKET ...` en `parameters.txt`) no lo lee nadie: el agente arrancaba sin bucket de destino. Confirmado con la documentación oficial de configuración del agente.
+
+### 8.2 HANA no ejecuta el `backint` del agente, ejecuta `hdbbackint`
+
+HANA llama a `/usr/sap/HXE/SYS/global/hdb/opt/hdbbackint`, que es una copia del mismo wrapper. Ese wrapper redirige la salida de Java a archivos relativos:
+
+```
+-jar .../sap-backint-gcs-1.0.33.jar $ARGUMENTS >java_std.log 2>java_err.log
+```
+
+Dentro del contenedor el directorio de trabajo no es escribible por `hxeadm` (UID 12000), así que el shell moría en esa redirección, antes de arrancar la máquina virtual de Java. De ahí el silencio total y el código 1.
+
+Evidencia: ejecutando el agente a mano con un directorio de trabajo escribible, Java arranca y responde con su ayuda y su lista de parámetros; con el directorio de trabajo original, falla en la línea 31 del wrapper.
+
+### 8.3 Corrección aplicada
+
+En `gcp/f.sh`:
+
+1. Se escribe `parameters.json` con el bucket y `log_to_cloud`.
+2. Se parchean **los dos** wrappers (`backint` y `hdbbackint`) para que escriban `java_std.log` y `java_err.log` dentro del directorio del agente, con la ruta que ese directorio tiene **dentro del contenedor** (`/usr/sap/HXE/SYS/global/hdb/opt/backint/backint-gcs/`), que es la única que existe desde dentro.
+3. Se deja el directorio del agente con permisos de escritura para todos (`chmod -R 777`).
+4. La consulta de verificación usa `SELECT BACKUP_ID, STATE_NAME FROM M_BACKUP_CATALOG` (la vista no tiene columna `SIZE`).
+
+Commit `c14e61e` del repositorio.
+
+### 8.4 Estado
+
+Al cierre de esta sección el respaldo con las correcciones está en ejecución; el resultado y la verificación de objetos en el bucket se documentan en la siguiente sección en cuanto terminen.
