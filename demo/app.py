@@ -24,28 +24,32 @@ def table(head, rows):
         "<tr>" + "".join(f"<td>{html.escape(c)}</td>" for c in r) + "</tr>" for r in rows) + "</table>"
 
 
-SHINE_TABLES = ["MD.BusinessPartner", "MD.Employees", "MD.Addresses", "MD.Products",
-                "SO.Header", "SO.Item", "PO.Header", "PO.Item",
-                "Util.Texts", "Util.Messages", "Util.Notes", "Util.Attachments",
-                "Util.Constants", "SO.Filter", "User.Details", "EPM.MapKeys",
+SHINE_TABLES = [
                 "Conversions.T006", "Conversions.T006A", "Conversions.TCURC", "Conversions.TCURF",
                 "Conversions.TCURN", "Conversions.TCURR", "Conversions.TCURT", "Conversions.TCURV",
-                "Conversions.TCURW", "Conversions.TCURX"]
+                "Conversions.TCURW", "Conversions.TCURX", "EPM.MapKeys", "JobsDemo.Details",
+                "JobsDemo.RuntimeSchedules", "MD.Addresses", "MD.BusinessPartner", "MD.Employees",
+                "MD.Products", "MD.productLog", "PO.Header", "PO.Item",
+                "SO.Filter", "SO.Header", "SO.Item", "User.Details",
+                "Util.Attachments", "Util.Constants", "Util.DataGenerationTime", "Util.Messages",
+                "Util.Notes", "Util.SSCOOKIE", "Util.Texts"
+]
+SHINE_VIEWS = ["PO.ItemView", "Util.AttachementsView", "Util.NotesView"]
 
 def shine_block():
     """Datos reales del port del modelo de datos de SHINE, consultados en HXE."""
     qs = " UNION ALL ".join(
-        f"SELECT '{t}' AS T, COUNT(*) AS N FROM SAP_HANA_DEMO.\"{t}\" " for t in SHINE_TABLES)
+        f"SELECT '{t}' AS T, COUNT(*) AS N FROM SAP_HANA_DEMO.\"{t}\" " for t in SHINE_TABLES + SHINE_VIEWS)
     cnt, err = q("HXE", qs)
     if err:
         return ("<div class=card><b>El port del modelo de datos de SHINE no está disponible en esta base</b>"
                 f"<pre>{html.escape(err)}</pre></div>")
-    total = sum(int(n) for _, n in cnt)
+    total = sum(int(n) for t, n in cnt if t in SHINE_TABLES)
     out = [f'<div class=shine><b>Port del modelo de datos de SHINE (no es SHINE instalado).</b> '
            f'Tablas y vistas creadas en el esquema SAP_HANA_DEMO de HXE a partir de los .hdbdd y los CSV del paquete '
            f'HCO_DEMOCONTENT-1.205.0. El motor XS y la app web de SHINE no forman parte de este port.</div>',
-           f'<div class=tiles><div class=card><div class=k>Tablas consultadas</div><div class=v>{len(cnt)}</div></div>'
-           f'<div class=card><div class=k>Filas en esas tablas</div><div class=v>{total:,}</div></div>'
+           f'<div class=tiles><div class=card><div class=k>Tablas + vistas</div><div class=v>{len(SHINE_TABLES)} + {len(SHINE_VIEWS)}</div></div>'
+           f'<div class=card><div class=k>Filas en las tablas</div><div class=v>{total:,}</div></div>'
            f'<div class=card><div class=k>Pedidos de venta (SO.Header)</div><div class=v>{dict((a,int(b)) for a,b in cnt).get("SO.Header",0):,}</div></div>'
            f'<div class=card><div class=k>Posiciones (SO.Item)</div><div class=v>{dict((a,int(b)) for a,b in cnt).get("SO.Item",0):,}</div></div></div>']
     r, e = q("HXE", 'SELECT H."SALESORDERID", P."COMPANYNAME", H."CURRENCY", H."GROSSAMOUNT", TO_VARCHAR(H."HISTORY.CREATEDAT") '
@@ -65,7 +69,7 @@ def shine_block():
                     'FROM SAP_HANA_DEMO."MD.BusinessPartner" ORDER BY "PARTNERID" LIMIT 10')
     out.append("<div class=card><h3>10 socios de negocio</h3>"
                + table(["Socio", "Razón social", "Mon.", "Alta"], r or []) + "</div>")
-    out.append("<div class=card><h3>Filas por tabla</h3>" + table(["Tabla", "Filas"], [[a, f"{int(b):,}"] for a, b in cnt]) + "</div>")
+    out.append("<div class=card><h3>Filas por tabla y por vista</h3>" + table(["Tabla", "Filas"], [[a, f"{int(b):,}"] for a, b in cnt]) + "</div>")
     return "".join(out)
 
 def page(db, tab):
