@@ -69,6 +69,11 @@ step "datos de ejemplo cargados"
 export PISA_HANA_PW=$HP PISA_MINIO_PW=$MP PISA_SFTP_PW=$SP PISA_ROOT=$ROOT PISA_W=$W
 nohup sudo -E python3 $ROOT/api/server.py > $W/api.log 2>&1 &
 sleep 2; curl -s localhost:8080/api/health | head -c 200
+# aplicación de ejemplo (ERP) en el puerto 8081; la consola la sirve en /app/
+sudo pkill -f "demo/app.py" >/dev/null 2>&1
+nohup sudo -E python3 $ROOT/demo/app.py > $W/app.log 2>&1 &
+for i in $(seq 1 15); do curl -s -o /dev/null localhost:8081/ && break; sleep 2; done
+step "aplicación ERP en 8081: $(curl -s -o /dev/null -w '%{http_code}' localhost:8081/)"
 # túnel gratis (sin cuenta)
 curl -sL https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64 -o $W/cloudflared && chmod +x $W/cloudflared
 nohup $W/cloudflared tunnel --url http://localhost:8080 --no-autoupdate > $W/tunnel.log 2>&1 &

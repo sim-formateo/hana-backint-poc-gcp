@@ -2,7 +2,7 @@
 """API de la consola de respaldos. Solo biblioteca estándar.
 Habla con HANA Express (docker exec hdbsql), copia con rclone a SFTP y S3 (RustFS (compatible S3) con Object Lock)
 y verifica integridad con SHA-256 y hdbbackupcheck. Sirve también la UI (carpeta ui/)."""
-import json, os, subprocess, threading, time, hashlib, secrets, glob, base64
+import json, os, subprocess, threading, time, hashlib, secrets, glob, base64, urllib.request
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 
 ROOT = os.environ.get("PISA_ROOT", ".")
@@ -160,7 +160,22 @@ class H(BaseHTTPRequestHandler):
     def do_OPTIONS(self):
         self.send(204, b"")
 
+    def proxy_app(self):
+        """Sirve la aplicación de ejemplo (ERP) que corre aparte en 127.0.0.1:8081."""
+        p = self.path[4:] or "/"
+        if not p.startswith("/"):
+            p = "/" + p
+        try:
+            with urllib.request.urlopen("http://127.0.0.1:8081" + p, timeout=120) as r:
+                body = r.read()
+                ct = r.headers.get("Content-Type") or "text/html; charset=utf-8"
+            return self.send(200, body, ct)
+        except Exception as e:
+            return self.send(502, {"error": "la aplicación de ejemplo no responde todavía", "detalle": str(e)[:200]})
+
     def do_GET(self):
+        if self.path == "/app" or self.path.startswith("/app/") or self.path.startswith("/app?"):
+            return self.proxy_app()
         if self.path == "/api/health":
             return self.send(200, {"ok": True})
         if self.path == "/api/state":
