@@ -2,7 +2,7 @@
 """API de la consola de respaldos. Solo biblioteca estándar.
 Habla con HANA Express (docker exec hdbsql), copia con rclone a SFTP y S3 (RustFS (compatible S3) con Object Lock)
 y verifica integridad con SHA-256 y hdbbackupcheck. Sirve también la UI (carpeta ui/)."""
-import json, os, subprocess, threading, time, hashlib, secrets, glob, base64, urllib.request
+import json, os, subprocess, threading, time, hashlib, secrets, glob, base64, urllib.request, urllib.error
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 
 ROOT = os.environ.get("PISA_ROOT", ".")
@@ -127,12 +127,49 @@ def do_restore_test(user, bid):
     return {"steps": steps}
 
 
+GCS_BUCKET = os.environ.get("PISA_GCS_BUCKET", "pisa-hana-backint-poc-backups")
+_GCS = {"t": 0.0, "v": None}
+
+
+def gcs_estado():
+    """Estado del bucket real del POC sin credenciales: solo dice si el bucket existe y es privado.
+    No lista ni descarga objetos: para eso hace falta un acceso a Google Cloud que la consola no tiene."""
+    now = time.time()
+    if _GCS["v"] and now - _GCS["t"] < 60:
+        return _GCS["v"]
+    code = None
+    try:
+        with urllib.request.urlopen("https://storage.googleapis.com/" + GCS_BUCKET, timeout=6) as r:
+            code = r.status
+    except urllib.error.HTTPError as e:
+        code = e.code
+    except Exception:
+        code = None
+    if code == 403:
+        v = "Existe y es privado"
+    elif code == 404:
+        v = "No existe"
+    elif code == 200:
+        v = "Responde sin credenciales (revisar permisos)"
+    elif code is None:
+        v = "Sin respuesta"
+    else:
+        v = "Responde %s" % code
+    _GCS.update(t=now, v=v)
+    return v
+
+
 def state_for(u):
     p = ROLES[u["role"]]
     d = {"user": {"name": u["name"], "role": u["role"], "perms": p}, "job": JOB, "backups": STATE["backups"],
          "approvals": STATE["approvals"], "system": {"sid": "HXE", "tenant": "HXE", "mb": db_size_mb()},
-         "dests": [{"n": "SFTP", "loc": "sftp://localhost:2223 (contenedor en el Codespace)", "lock": "Sin candado"},
-                   {"n": "Amazon S3 compatible (RustFS)", "loc": "s3://hana-archivo", "lock": "Object Lock COMPLIANCE 1 día"}]}
+         "dests": [{"n": "Google Cloud Storage (bucket del POC)", "t": "Principal · Backint",
+                    "loc": "gs://%s (us-central1)" % GCS_BUCKET, "st": gcs_estado(),
+                    "lock": "Retención 1 día (política del bucket en el POC)"},
+                   {"n": "SFTP del Codespace", "t": "Copia secundaria", "loc": "sftp://localhost:2223/hana",
+                    "st": "Conectado", "lock": "Sin candado"},
+                   {"n": "S3 compatible (RustFS)", "t": "Archivo con Object Lock", "loc": "s3://hana-archivo (localhost:9000)",
+                    "st": "Conectado", "lock": "Object Lock COMPLIANCE 1 día"}]}
     if "audit" in p:
         d["audit"] = STATE["audit"][:100]
     return d
