@@ -2,7 +2,7 @@
 """API de la consola de respaldos. Solo biblioteca estándar.
 Habla con HANA Express (docker exec hdbsql), copia con rclone a SFTP y S3 (RustFS (compatible S3) con Object Lock)
 y verifica integridad con SHA-256 y hdbbackupcheck. Sirve también la UI (carpeta ui/)."""
-import json, os, subprocess, threading, time, hashlib, secrets, glob, base64, urllib.request, urllib.error
+import json, os, subprocess, threading, time, hashlib, secrets, glob, base64, urllib.request, urllib.error, urllib.parse
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 
 ROOT = os.environ.get("PISA_ROOT", ".")
@@ -159,6 +159,49 @@ def gcs_estado():
     return v
 
 
+GCP_SA = os.environ.get("GCP_SA_KEY_JSON", "").strip()
+_GT = {"t": 0.0, "v": None}
+
+
+def gcs_token():
+    """Token de solo lectura para el bucket, con la llave de servicio del secreto GCP_SA_KEY_JSON.
+    La llave se lee de la variable de entorno y nunca se escribe en disco ni se imprime."""
+    if not GCP_SA:
+        return None
+    now = time.time()
+    if _GT["v"] and now - _GT["t"] < 3000:
+        return _GT["v"]
+    try:
+        from google.oauth2 import service_account
+        import google.auth.transport.requests as gtr
+        info = json.loads(GCP_SA)
+        cred = service_account.Credentials.from_service_account_info(
+            info, scopes=["https://www.googleapis.com/auth/devstorage.read_only"])
+        cred.refresh(gtr.Request())
+        _GT.update(t=now, v=cred.token)
+        return cred.token
+    except Exception:
+        return None
+
+
+def gcs_listar():
+    if not GCP_SA:
+        return {"configurado": False, "motivo": "sin la llave de servicio del bucket (secreto GCP_SA_KEY_JSON)"}
+    tok = gcs_token()
+    if not tok:
+        return {"configurado": True, "error": "no se pudo autenticar con Google (revisar la llave o la librería google-auth)"}
+    url = "https://storage.googleapis.com/storage/v1/b/%s/o?maxResults=200" % GCS_BUCKET
+    try:
+        req = urllib.request.Request(url, headers={"Authorization": "Bearer " + tok})
+        with urllib.request.urlopen(req, timeout=20) as r:
+            d = json.load(r)
+        objs = [{"nombre": o.get("name", ""), "bytes": int(o.get("size", 0) or 0), "fecha": o.get("updated", "")}
+                for o in d.get("items", [])]
+        return {"configurado": True, "bucket": GCS_BUCKET, "objetos": objs, "total": len(objs)}
+    except Exception as e:
+        return {"configurado": True, "error": str(e)[:200]}
+
+
 def state_for(u):
     p = ROLES[u["role"]]
     d = {"user": {"name": u["name"], "role": u["role"], "perms": p}, "job": JOB, "backups": STATE["backups"],
@@ -212,6 +255,34 @@ class H(BaseHTTPRequestHandler):
         except Exception as e:
             return self.send(502, {"error": "la aplicación de ejemplo no responde todavía", "detalle": str(e)[:200]})
 
+    def gcs_bajar(self, name):
+        """Baja un objeto del bucket sin dejarlo en disco: lo pasa al navegador por partes."""
+        if not name:
+            return self.send(400, {"error": "falta el nombre del objeto"})
+        tok = gcs_token()
+        if not tok:
+            return self.send(200, {"error": "sin configurar: no hay llave de servicio para el bucket"})
+        url = "https://storage.googleapis.com/storage/v1/b/%s/o/%s?alt=media" % (
+            GCS_BUCKET, urllib.parse.quote(name, safe=""))
+        try:
+            req = urllib.request.Request(url, headers={"Authorization": "Bearer " + tok})
+            with urllib.request.urlopen(req, timeout=180) as r:
+                ln = r.headers.get("Content-Length")
+                self.send_response(200); self.cors()
+                self.send_header("Content-Type", "application/octet-stream")
+                self.send_header("Content-Disposition", 'attachment; filename="%s"' % os.path.basename(name))
+                if ln:
+                    self.send_header("Content-Length", ln)
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                while True:
+                    b = r.read(65536)
+                    if not b:
+                        break
+                    self.wfile.write(b)
+        except Exception as e:
+            return self.send(502, {"error": "no se pudo bajar el objeto", "detalle": str(e)[:200]})
+
     def do_GET(self):
         q = self.path.split("?", 1)[0]  # el ?t=... solo sirve para saltar cachés intermedias
         if q == "/app" or q.startswith("/app/"):
@@ -221,6 +292,16 @@ class H(BaseHTTPRequestHandler):
         if q == "/api/state":
             u = self.user()
             return self.send(200, state_for(u)) if u else self.send(401, {"error": "login"})
+        if q == "/api/bucket":
+            u = self.user()
+            return self.send(200, gcs_listar()) if u else self.send(401, {"error": "login"})
+        if q == "/api/bucket/objeto":
+            u = self.user()
+            if not u:
+                return self.send(401, {"error": "login"})
+            name = (urllib.parse.parse_qs(self.path.split("?", 1)[1]).get("name", [""])[0]
+                    if "?" in self.path else "")
+            return self.gcs_bajar(name)
         path = "ui/index.html" if q in ("/", "/ui", "/ui/") else q.lstrip("/")
         fp = os.path.join(ROOT, path)
         if os.path.isfile(fp) and path.startswith("ui/"):

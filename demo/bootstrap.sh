@@ -50,7 +50,7 @@ sudo docker run -d --name sftp -p 2223:22 -v /tmp/data/dest/sftp:/home/respaldos
 MP=$(python3 -c "import secrets;print(secrets.token_hex(10))"); echo $MP > $W/minio.pw
 sudo docker run -d --name s3 -p 9000:9000 -e RUSTFS_ACCESS_KEY=pisaadmin -e RUSTFS_SECRET_KEY=$MP -v /tmp/data/dest/s3:/data rustfs/rustfs:latest /data 2>&1 | tail -1
 sleep 8
-pip install -q boto3 >/dev/null 2>&1; sleep 5
+pip install -q boto3 >/dev/null 2>&1; pip install -q google-auth >/dev/null 2>&1; sleep 5
 python3 - <<EOF
 import boto3
 s=boto3.client('s3',endpoint_url='http://localhost:9000',aws_access_key_id='pisaadmin',aws_secret_access_key='$MP',region_name='us-east-1')
