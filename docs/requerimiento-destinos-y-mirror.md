@@ -12,7 +12,7 @@ date: "9 de diciembre de 2026"
 | Solicitante y autor | José Luis Paredes Camarena |
 | Ambiente | PISA · Codespace `pisa-hana-real` (SAP HANA Express, tenant HXE) |
 | Repositorio | `sim-formateo/hana-backint-poc-gcp` |
-| Revisado contra | commit `6e6da78` (9 de diciembre de 2026, 22:54 CST) |
+| Revisado contra | commit `05a8a12` (9 de diciembre de 2026, 22:55 CST) |
 | Alcance | Requerimiento de destinos de respaldo y réplica (mirror) en la consola |
 
 # Índice
@@ -42,7 +42,7 @@ date: "9 de diciembre de 2026"
 
 Este documento fija, como requerimiento, lo que necesito de la consola de respaldos del ambiente PISA: que muestre la ruta real de los respaldos, que me dé acceso a ellos desde la propia consola y que se pueda configurar la réplica (mirror) de lo que llega al bucket de Google hacia un segundo repositorio: Amazon S3, Azure, Google Drive, SSH/SFTP o FTP.
 
-Está escrito sobre el estado real del código al 9 de diciembre de 2026 (commit `6e6da78` de la rama principal del repositorio `sim-formateo/hana-backint-poc-gcp`; el destino real entró en el commit anterior, `3d838c7`). Cada afirmación de estado se apoya en un archivo y una línea, o en un commit; lo que no pude comprobar aparece como no verificado.
+Está escrito sobre el estado real del código al 9 de diciembre de 2026 (commit `05a8a12` de la rama principal del repositorio `sim-formateo/hana-backint-poc-gcp`; el destino real entró en el commit `3d838c7`). Cada afirmación de estado se apoya en un archivo y una línea, o en un commit; lo que no pude comprobar aparece como no verificado.
 
 # 2. Contexto
 
@@ -54,7 +54,7 @@ El respaldo que se quiere demostrar va a un bucket real de Google Cloud, `gs://p
 
 ## 2.2 Qué es la consola
 
-La consola es una aplicación web servida por la propia API (`api/server.py` sirve `ui/index.html`). Tiene inicio de sesión con contraseña y tres roles que se aplican en el servidor: Administrador, Operador y Auditor (`api/server.py:16-17` y `233-242`). Sus pantallas son Resumen, Respaldos, Programación y política, Destinos, Restaurar y validar, Sistema S/4HANA, Usuarios y roles, y Auditoría (`ui/index.html:55`).
+La consola es una aplicación web servida por la propia API (`api/server.py` sirve `ui/index.html`). Tiene inicio de sesión con contraseña y tres roles que se aplican en el servidor: Administrador, Operador y Auditor (`api/server.py:16-17` y `234-243`). Sus pantallas son Resumen, Respaldos, Programación y política, Destinos, Restaurar y validar, Sistema S/4HANA, Usuarios y roles, y Auditoría (`ui/index.html:55`).
 
 ## 2.3 Qué problema resuelve
 
@@ -100,7 +100,7 @@ Los seis requerimientos siguientes son los que se derivan de esa necesidad. Cada
 
 **Criterio de aceptación.** Con la llave cargada, una sesión de Administrador o Auditor abre la vista de contenido del bucket y la lista coincide, en número y en nombres, con lo que devuelve la consola de Google o `gcloud storage ls gs://pisa-hana-backint-poc-backups`. Sin llave, la vista muestra "sin configurar".
 
-**Estado: no existe.** No hay punto de entrada: `do_GET` en `api/server.py:213-225` solo atiende `/app`, `/api/health`, `/api/state` y los archivos de `ui/`. El propio código lo advierte en el comentario de `api/server.py:135-136`: "No lista ni descarga objetos: para eso hace falta un acceso a Google Cloud que la consola no tiene". No verifiqué el contenido del bucket, porque al cierre de este documento no hay llave en la consola.
+**Estado: no existe.** No hay punto de entrada: `do_GET` en `api/server.py:213-226` solo atiende `/app`, `/api/health`, `/api/state` y los archivos de `ui/`. El propio código lo advierte en el comentario de `api/server.py:135-136`: "No lista ni descarga objetos: para eso hace falta un acceso a Google Cloud que la consola no tiene". No verifiqué el contenido del bucket, porque al cierre de este documento no hay llave en la consola.
 
 ## R4. Acceso: descargar un respaldo desde la consola
 
@@ -108,7 +108,7 @@ Los seis requerimientos siguientes son los que se derivan de esa necesidad. Cada
 
 **Criterio de aceptación.** Se descarga un respaldo de prueba; la consola calcula el SHA-256 de cada archivo bajado, lo compara con el manifiesto del respaldo y muestra "íntegro" o "diferencia detectada". Sin llave, la acción aparece como "sin configurar".
 
-**Estado: no existe.** No hay botón ni punto de entrada de descarga: el detalle de un respaldo en `ui/index.html:83` solo ofrece "Cerrar", y la API no expone ninguna ruta de descarga en `api/server.py:213-225`. Lo que sí existe es el manifiesto y el cálculo: `sha()` en `api/server.py:54-59` y el manifiesto guardado por respaldo en `api/server.py:96-103`.
+**Estado: no existe.** No hay botón ni punto de entrada de descarga: el detalle de un respaldo en `ui/index.html:83` solo ofrece "Cerrar", y la API no expone ninguna ruta de descarga en `api/server.py:213-226`. Lo que sí existe es el manifiesto y el cálculo: `sha()` en `api/server.py:54-59` y el manifiesto guardado por respaldo en `api/server.py:96-103`.
 
 ## R5. Réplica (mirror) configurable a un segundo destino
 
@@ -134,7 +134,7 @@ En modo real, además, el alta de destinos está deshabilitada: el botón "Agreg
 
 ## 5.1 Lo que ya funciona
 
-- Inicio de sesión con contraseña cifrada (scrypt) y tres roles aplicados en el servidor (`api/server.py:16-17` y `233-242`; `api/users.json` guarda solo sales y hashes).
+- Inicio de sesión con contraseña cifrada (scrypt) y tres roles aplicados en el servidor (`api/server.py:16-17` y `234-243`; `api/users.json` guarda solo sales y hashes).
 - Respaldo real de HANA a archivo y copia a los dos destinos locales con verificación por `rclone check` y SHA-256 (`api/server.py:70-106`).
 - Validación de restauración de prueba en cuatro pasos, incluido `hdbbackupcheck` (`api/server.py:109-127`).
 - Destino principal con el bucket real y su estado sin credenciales (`api/server.py:130-172`, commit `3d838c7`).
@@ -176,7 +176,7 @@ Estas condiciones no se negocian en ninguna de las etapas.
 |:--------------------|:----------------------------------|:----------------------------------|
 | R1 Destino real visible | Abrir Destinos con un usuario Administrador y leer `dests[0]` de `GET /api/state` | `api/server.py:130` y `166-168`; `ui/index.html:72`; commit `3d838c7` |
 | R2 Estado sin credenciales | Consultar la URL del bucket sin credenciales y comparar con el texto que muestra la consola | `api/server.py:134-159`; consulta del 9 dic 22:53: HTTP 403 |
-| R3 Listado del bucket | Comparar la lista de la consola con `gcloud storage ls gs://pisa-hana-backint-poc-backups` | No existe: `api/server.py:213-225` no tiene ruta de listado |
+| R3 Listado del bucket | Comparar la lista de la consola con `gcloud storage ls gs://pisa-hana-backint-poc-backups` | No existe: `api/server.py:213-226` no tiene ruta de listado |
 | R4 Descarga con integridad | Bajar un respaldo, recalcular SHA-256 y comparar con el manifiesto | No existe ruta de descarga; el manifiesto sí existe en `api/server.py:96-103` |
 | R5 Mirror de cinco tipos | Dar de alta un destino de cada tipo, probarlo y ver un objeto replicado | No existe: copia fija en `api/server.py:91-98`; alta deshabilitada en `ui/index.html:115` |
 | R6 Estado y prueba por destino | Provocar un error de credenciales y ver que la consola lo reporte y lo audite | Parcial: estados fijos en `api/server.py:169-172`; auditoría sin pruebas de destino |
@@ -185,7 +185,7 @@ Ningún criterio de esta tabla depende de una captura de pantalla: todos se pued
 
 # 8. Fuera de alcance
 
-- **Restauración a productivo.** La consola registra la solicitud y la aprobación de un Administrador, y lo dice de forma explícita: "solo registro; no se ejecuta en productivo" (`api/server.py:256-264`).
+- **Restauración a productivo.** La consola registra la solicitud y la aprobación de un Administrador, y lo dice de forma explícita: "solo registro; no se ejecuta en productivo" (`api/server.py:257-265`).
 - **SSO real, S/4HANA instalado y escritorio gráfico.** El `README.md` los declara simulados o no incluidos; la pantalla de Sistema S/4HANA muestra datos de ejemplo.
 - **Instalación del contenido de demostración SHINE.** Lo pedí en el mismo mensaje, pero es un frente aparte: va después del respaldo y de los destinos, y se atiende por separado.
 - **Cifrado con llave propia y retención configurable desde la consola.** Hoy la retención es una política del bucket y se muestra, no se edita.
@@ -212,8 +212,8 @@ Ningún criterio de esta tabla depende de una captura de pantalla: todos se pued
 
 # 11. Referencias
 
-- Repositorio: `sim-formateo/hana-backint-poc-gcp`, rama principal, commit `6e6da78a9dae6fd719c71db6ddfe8695cdd1e8fe` (9 de diciembre de 2026, 22:54, hora de Ciudad de México).
-- Commits citados: `6e6da78` (la consola resuelve la API bajo el prefijo desde donde se sirve), `3d838c7` (destino principal real), `82bbff6`, `c14e61e`, `c992498` (correcciones del agente Backint), `73fed2e` (arranque automático y puertos), `290d37e` (aplicación de ejemplo en `/app`).
+- Repositorio: `sim-formateo/hana-backint-poc-gcp`, rama principal, commit `05a8a129960bc3f145dced1da980acbf5f41df65` (9 de diciembre de 2026, 22:55, hora de Ciudad de México). Las referencias archivo:línea corresponden al árbol de ese commit; el repositorio está en desarrollo activo y las líneas pueden moverse en commits posteriores.
+- Commits citados: `05a8a12` (la consola pide el estado sin cachés intermedias), `6e6da78` (la consola resuelve la API bajo el prefijo desde donde se sirve), `3d838c7` (destino principal real), `82bbff6`, `c14e61e`, `c992498` (correcciones del agente Backint), `73fed2e` (arranque automático y puertos), `290d37e` (aplicación de ejemplo en `/app`).
 - Archivos: `api/server.py`, `ui/index.html`, `demo/bootstrap.sh`, `README.md`, `config.env.example`, `docs/bitacora-gcp.md`.
 - Mensajes del solicitante: WhatsApp, 9 de diciembre de 2026, 22:49 y 22:51 (hora de Ciudad de México).
 
