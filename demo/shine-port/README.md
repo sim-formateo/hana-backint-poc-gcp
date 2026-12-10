@@ -39,3 +39,34 @@ El script empieza con `DROP SCHEMA "SAP_HANA_DEMO" CASCADE`, así que se puede r
 - `Util.DataGenerationTime` y `SeriesData`: son artefactos de generación de datos del paquete.
 - `Util.SSCOOKIE`, `EPM.MapKeys`, `JobsDemo.*`, `MD.productLog`, `User.Details`: tablas
   creadas y vacías, porque el paquete no trae CSV para ellas.
+
+## Intento de instalación real (10 dic 2026, ambiente del hub)
+
+Instrucción del usuario: "pon la herramienta de importación, el shine debe estar
+instalado y respaldándose". Resultado medido en el Codespace (HANA Express
+2.00.089.06, contenedor `hxe`):
+
+- **No hay `hdbalm`**, que es la herramienta que importa delivery units (SAP HANA ALM,
+  SPS09+). `hdbalm --version` → `hdbalm: command not found`; búsqueda en todo el
+  contenedor: no hay `hdbalm`, ni `hdbsetup`, ni `hdblcm`. Sí hay `SAPCAR` y
+  `hdbxsengine`. `hdbsetup` y `hdblcm` son instaladores del software de HANA, no
+  importan un DU, así que ni teniéndolos se resolvería.
+- **No hay runtime XS Advanced**: los servicios activos son indexserver, daemon,
+  nameserver, preprocessor, webdispatcher y compileserver. El manifest del paquete
+  dice `ach = HAN-AS-XSA-SHN`, o sea que el DU necesita XSA para desplegar los
+  `.hdbdd`, xsjs y xsodata.
+- **Recursos**: 4 CPU, 15 GB de RAM (7 GB libres con HANA corriendo), 20 GB libres en
+  `/`, 101 GB en `/tmp`, contenedor de HANA sin límite de memoria ni de CPU. Un
+  runtime XSA aparte pide cuenta S-user de SAP para descargarlo y más memoria libre
+  de la que hay.
+
+Conclusión: la instalación real de SHINE **no es posible con esta imagen**, y no por
+falta de recursos solamente, sino porque falta la herramienta de importación y el
+motor de aplicaciones. El entregable en el hub sigue siendo este port del modelo de
+datos, rotulado como port. La instalación real va en la VM del POC, que tiene otro
+tamaño y motor completo.
+
+El esquema de este port vive dentro del contenedor de HANA, que se recrea en cada
+arranque del Codespace (su volumen está en `/tmp`). Desde el 10 dic el bootstrap
+detecta que el esquema no está y lo recarga solo desde `shine_port.sql.gz` (unos
+100 s, se ve en `/workspaces/.pisa/boot.log`).

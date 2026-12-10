@@ -59,3 +59,34 @@ gh codespace ports visibility 8080:public -c pisa-hana-real-j47x6vv94rr2prg
 La consola lo dice con esas palabras cuando el puerto está cerrado: muestra
 "No se pudo hablar con el API del ambiente", el motivo (puerto en `private`,
 API sin responder, o página en vez de datos) y ese mismo comando.
+
+## Medición del 10 dic 2026 (cierra el tema del secreto)
+
+El secreto `CODESPACES_PORTS_TOKEN` existe (fine-grained, Codespaces de lectura y
+escritura, solo este repo, vence 10 mar 2027) y **funciona desde fuera**: con él se
+lista y se abre el puerto. Pero **desde dentro de la codespace no sirve**, y no es
+cuestión de permisos del token:
+
+- `GET /user/codespaces/<nombre>?internal=true&refresh=true` con el token devuelve
+  http 200 pero **sin el objeto `connection.tunnelProperties`**, que es de donde sale
+  el token de túnel (`managePortsAccessToken`) para cambiar la visibilidad. Probado con
+  las tres formas de consulta (sin parámetros, `internal=true`, `internal=true&refresh=true`):
+  las tres, 200 y sin `connection`.
+- Sin ese token, la API de túneles (`usw2.rel.tunnels.api.visualstudio.com`) responde
+  401 con el token de conexión y 403 con cualquier otro.
+- `gh codespace ports visibility` dentro del contenedor se queda colgado por lo mismo:
+  pide los detalles del codespace y espera una conexión que nunca aparece.
+- El secreto sí llega al contenedor, pero como línea en
+  `/workspaces/.codespaces/shared/.env` (no como variable de entorno del postStart).
+
+Conclusión: la visibilidad del puerto se cambia **solo desde fuera**. El bootstrap lo
+intenta una vez y, si no puede, deja el aviso y el comando exacto en
+`/workspaces/.pisa/boot.log`. Procedimiento por arranque, desde una terminal con
+GitHub CLI y sesión en la cuenta:
+
+```
+gh codespace ports visibility 8080:public -c pisa-hana-real-j47x6vv94rr2prg
+```
+
+Decisión de Main (10 dic 2026, 10:12): se hace a mano en cada reinicio, sin montar
+automatización externa; el POC no justifica más piezas móviles.
