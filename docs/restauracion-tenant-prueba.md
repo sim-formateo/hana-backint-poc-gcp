@@ -77,3 +77,23 @@ RECOVER DATABASE FOR <destino> UNTIL TIMESTAMP '<fecha_hora>' CLEAR LOG
 Se ejecuta desde SYSTEMDB con un alias de `hdbuserstore` que apunte al sistema. El tenant HXE sigue en línea y no se modifica en ningún paso.
 
 Pendiente antes de ejecutar: confirmar si el tenant nuevo hereda el archivo de parámetros o hay que escribirlo en su configuración, y con qué credencial se hace sin pasar contraseñas por la línea de comandos.
+
+## 8. Intentos ejecutados (10 de diciembre, 21:15 a 21:35 CST)
+
+El tenant de prueba `HX2` se creó, se detuvo y se le puso su archivo de parámetros de Backint. La recuperación no llegó a completarse y el tenant se borró al terminar la sesión, para no dejar residuos ni bloquear la rotación de la contraseña maestra.
+
+| Intento | Sentencia | Resultado |
+| --- | --- | --- |
+| 1 | `RECOVER DATABASE FOR HX2 ... CLEAR LOG USING SOURCE 'HXE@HXE' CHECK ACCESS USING BACKINT` | Error 449: no encontró respaldo de catálogo en Backint para `DB_HX2`. La recuperación por catálogo no aplica: los catálogos de este POC van a archivo y el tenant nuevo no tiene ninguno. |
+| 2 | `RECOVER DATA FOR HX2 USING BACKINT ('PISA_20261211_0215') CLEAR LOG` | Llegó a leer del bucket y falló con `Backint cannot find file '/usr/sap/HXE/SYS/global/hdb/backint/DB_HX2/PISA_20261211_0215_databackup_0_1'`. |
+
+### Causa del segundo fallo
+
+El agente de Backint arma el nombre del objeto en Cloud Storage con la ruta que le pasa HANA. En una recuperación, HANA usa el nombre del tenant destino (`DB_HX2`), no el del origen (`DB_HXE`), así que busca un objeto que no existe. El archivo de parámetros del agente solo admite `bucket`, `folder_prefix` y `log_to_cloud`; no hay opción para mapear el nombre de la base de origen.
+
+### Salidas posibles
+
+1. Copiar los objetos dentro del bucket a la ruta `DB_HX2` (copia del lado del servidor, bytes idénticos) y volver a recuperar. Rápido y reversible, pero la restauración usaría una copia reubicada y así hay que documentarlo.
+2. Comprobar si otra versión del agente admite una ruta de origen configurable.
+
+Ninguna de las dos se ejecutó todavía. La restauración sigue sin estar probada.
