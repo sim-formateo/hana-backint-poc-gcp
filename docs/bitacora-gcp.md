@@ -100,3 +100,55 @@ El repositorio y su sitio de demostración siguen públicos. La documentación v
 ## 11. Cierre de la prueba en contenedor (10 de diciembre, 12:07 CST)
 
 La VM de la prueba en Docker se detuvo y conservó su disco. No se verificó ningún objeto de respaldo HANA antes del cierre. El siguiente intento está planteado con HANA nativo y Google Cloud Agent for SAP sin llave; ver [procedimiento de prueba en HANA nativo](backint-hana-nativo.md). El procedimiento no sustituye la verificación de SHINE, del backup ni de la restauración.
+
+## 12. Respaldo real verificado en HANA nativo (10 de diciembre, 20:15 CST)
+
+VM `hxe-sles` (HANA Express 2.0 SPS07, SID HXE, SYSTEMDB y tenant HXE), Google Cloud Agent for SAP 3.15, sin llave de servicio, con la cuenta adjunta de la VM y alcance `devstorage.read_write` sobre el bucket del POC.
+
+### 12.1 Prueba directa de escritura y lectura
+
+| Comprobación | Resultado |
+| --- | --- |
+| Objeto de diagnóstico | `diagnostico/adc-20261211T005814Z.txt`, 14 bytes, creado con `ifGenerationMatch=0` (sin sobrescribir nada) |
+| Lectura autenticada del mismo objeto | HTTP 200, 14 bytes, contenido idéntico al escrito |
+| Identidad usada | token de metadatos de la cuenta adjunta de la VM; sin llave de servicio y sin binding IAM adicional en el bucket |
+
+### 12.2 Configuración aplicada
+
+En el tenant HXE, `global.ini`, sección `[backup]`: `data_backup_parameter_file` = `/usr/sap/HXE/SYS/global/hdb/opt/backint/backint-gcs/params-poc-data.json`, el archivo que dejó `configurebackint`, con carpeta `hana-nativo` dentro del bucket. Se aplicó con `ALTER SYSTEM ALTER CONFIGURATION ('global.ini','DATABASE') SET ('backup','data_backup_parameter_file')` ejecutado en el tenant y se confirmó leyendo `m_inifile_contents`: capa DEFAULT vacía, capa FILE y capa DATABASE con la ruta.
+
+### 12.3 Ejecución
+
+Desde SYSTEMDB, con el alias de `hdbuserstore` que apunta al sistema:
+
+```
+BACKUP DATA FOR HXE USING BACKINT ('PISA_20261211_0215')
+```
+
+Resultado de `hdbsql`: `0 rows affected`, 30.18 s, de 20:14:49 a 20:15:18 CST.
+
+### 12.4 Catálogo de HANA (tenant HXE)
+
+| backup_id | entry_type_name | state_name |
+| --- | --- | --- |
+| 1796955288648 | complete data backup | successful |
+| 1796955318767 | log backup | successful |
+
+El segundo es el log backup automático posterior al respaldo de datos.
+
+### 12.5 Objetos escritos en Cloud Storage
+
+| Objeto | Bytes |
+| --- | --- |
+| `hana-nativo/HXE/usr/sap/HXE/SYS/global/hdb/backint/DB_HXE/PISA_20261211_0215_databackup_0_1/1796955289647.bak` | 159,744 |
+| `hana-nativo/HXE/usr/sap/HXE/SYS/global/hdb/backint/DB_HXE/PISA_20261211_0215_databackup_2_1/1796955290938.bak` | 2,063,609,856 |
+
+Total: 2,063,769,600 bytes (1.92 GiB) en 2 objetos. Nombres y tamaños se leyeron del bucket con la identidad autorizada, no se tomaron de la salida de HANA.
+
+### 12.6 Lo que no está probado
+
+Descarga y restauración. No se deducen del catálogo ni del listado de objetos. Tampoco se probó el respaldo del SYSTEMDB ni el uso de varios flujos en paralelo.
+
+### 12.7 Limpieza
+
+Se borraron los alias de `hdbuserstore` creados por esta prueba con la credencial anterior. No se cambiaron usuarios, contraseñas, SHINE ni XSA, y no se generó ninguna llave de servicio.

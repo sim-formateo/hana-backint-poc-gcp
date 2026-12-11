@@ -52,3 +52,17 @@ Si el respaldo falla, guardar el error de HANA y del agente, comprobar si quedar
 - [Autenticación y acceso a Cloud Storage](https://docs.cloud.google.com/sap/docs/agent-for-sap/latest/backint-backup-recovery)
 - [Cambiar la cuenta adjunta a una VM](https://docs.cloud.google.com/compute/docs/instances/change-service-account)
 - [Operaciones de SAP HANA, backup y recovery](https://docs.cloud.google.com/sap/docs/sap-hana-operations-guide)
+
+## 5. Resultado verificado (10 de diciembre, 20:15 CST)
+
+Contra los criterios de la sección 4:
+
+| Criterio | Estado | Evidencia |
+| --- | --- | --- |
+| Configurado | Cumplido | `data_backup_parameter_file` del tenant apunta al JSON de `configurebackint`; confirmado en `m_inifile_contents`. |
+| Alcanzable | Cumplido | Escritura y lectura autenticadas del objeto de diagnóstico con la identidad adjunta, HTTP 200 y bytes idénticos. |
+| Respaldo verificado | Cumplido | `BACKUP DATA FOR HXE USING BACKINT` en 30.18 s, catálogo `complete data backup` / `successful`, 2 objetos y 2,063,769,600 bytes en el bucket. |
+| Descargado | Pendiente | Falta leer los objetos del respaldo con la identidad autorizada y corroborar tamaño e integridad. |
+| Restaurado | Pendiente | Falta recuperar en un tenant de prueba separado con conteos de control. |
+
+El detalle completo está en la [bitácora, sección 12](bitacora-gcp.md).
