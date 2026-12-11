@@ -188,7 +188,7 @@ Pasos ejecutados en la instancia, sobre la base HXE (DBID 3):
 
    Detalle que costó un intento: la recuperación busca el archivo como `<prefijo>_rootkeys`, sin el nombre de la base. Con el prefijo `rk` el archivo tiene que estar en `<ruta>/rk_rootkeys`. La sentencia agrega las llaves, no reemplaza las existentes, y exige el tenant destino detenido.
 
-## 12. Recuperación completada (11 de diciembre, 01:32 CST)
+## 12. Recuperación completada en un tenant del mismo host (11 de diciembre, 01:32 CST)
 
 Con las llaves ya en el keystore de HX2, se detuvo el tenant y se repitió el mismo comando que antes fallaba:
 
@@ -207,7 +207,18 @@ DATABASE_NAME,ACTIVE_STATUS
 
 El tenant queda en YES porque la recuperación terminó y lo arrancó. Ese es el cambio verificable respecto del intento anterior, que moría en el error 448.
 
+### 12.1 Alcance exacto de lo probado
+
+Probado: el respaldo se escribió por Backint a Cloud Storage; los objetos se descargaron con MD5 idéntico al del bucket; se copiaron a la ruta que espera el tenant destino; el tenant destino se creó, se detuvo, recibió las tres claves de Backint y las llaves raíz del origen; y la recuperación terminó con el tenant activo en el mismo servidor.
+
+No probado: los conteos de datos contra HXE (ver sección 13) y la recuperación después de perder el servidor completo. Este segundo punto no es un detalle menor. El respaldo de las llaves raíz y la contraseña para leerlo quedaron en el mismo host, en `/usr/sap/HXE/home/rootkeys/`. Si se pierde el servidor se pierden las dos mitades, y el respaldo cifrado que está en Cloud Storage queda ilegible aunque los objetos estén completos.
+
+SAP lo plantea como requisito en la Administration Guide 2.0.07, sección Back Up Root Keys (p. 510): "A backup of encryption root keys must be available at an external location to ensure recovery is possible in certain scenarios", y advierte: "Store both the root key backup and the password required to read it in a secure location. Losing the backup or the password may result in the database being unrecoverable."
+
+En resumen: lo que este POC prueba es una restauración en otro tenant del mismo servidor. Una recuperación real ante pérdida del host exige que el archivo de llaves viva fuera de la VM y que la contraseña esté en un lugar distinto del archivo.
+
 ## 13. Lo que queda abierto
 
 - Conteos de tablas y filas contra HXE. Al recuperar el respaldo de HXE en HX2, el tenant destino queda con los usuarios de HXE: el usuario SYSTEM que se había creado para HX2 ya no existe y el login falla con SQLSTATE 28000. Comparar conteos requiere un usuario de HXE, que este POC no tiene y no modifica. Queda como verificación pendiente, no como resultado.
-- Custodia de las llaves. El respaldo de llaves y su contraseña quedaron en la VM, fuera de `/tmp`, con permisos restringidos. La ruta y el detalle están en la bitácora.
+- Custodia fuera del host. Hoy el archivo de llaves raíz y su contraseña están en el mismo servidor que la base de datos, que es justo lo que la guía de SAP pide evitar. Mover el archivo a un destino externo, por ejemplo el bucket, dejando la contraseña solo en la bóveda, está pendiente de decisión.
+- Restauración del SYSTEMDB y recuperación a un punto en el tiempo. No se intentaron.

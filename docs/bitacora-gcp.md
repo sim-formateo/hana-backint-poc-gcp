@@ -194,9 +194,12 @@ El respaldo de las llaves raíz no va dentro del respaldo de datos y no puede ir
 
 La contraseña también quedó guardada en la bóveda del usuario. No se transcribe en el repositorio.
 
+Las dos mitades están en el mismo servidor. Eso alcanza para una restauración en otro tenant del mismo host, que es lo que se probó, pero no para una recuperación después de perder la VM: si se cae el servidor se pierden el archivo y la contraseña, y el respaldo cifrado del bucket queda ilegible. La Administration Guide 2.0.07, sección Back Up Root Keys (p. 510), lo pide explícito: "A backup of encryption root keys must be available at an external location to ensure recovery is possible in certain scenarios", y "Store both the root key backup and the password required to read it in a secure location. Losing the backup or the password may result in the database being unrecoverable."
+
 ### 14.3 Lo que no está probado
 
 - Conteos de tablas y filas contra HXE. Tras la recuperación, HX2 tiene los usuarios de HXE y el usuario SYSTEM creado para el tenant de prueba ya no existe, así que no hay con qué entrar a contar. Queda pendiente.
+- Recuperación tras pérdida total del servidor. El material de llaves vive en el mismo host que la base, así que este POC no cubre ese escenario.
 - Restauración del SYSTEMDB y recuperación con point-in-time. No se intentaron.
 
 ### 14.4 Limpieza
