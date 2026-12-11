@@ -167,3 +167,38 @@ Prueba separada del respaldo: bajar los dos objetos y comprobar que llegan compl
 Los MD5 no se transcriben aquí porque no aportan nada al lector; la comprobación se hizo archivo por archivo con `openssl md5 -binary` contra el valor que devuelve la API de Cloud Storage.
 
 Con esto quedan cubiertos los criterios "Alcanzable" y "Descargado" del procedimiento. Falta la restauración.
+
+## 14. Restauración en tenant de prueba: el paso de las llaves raíz (11 de diciembre, 01:10 a 01:40 CST)
+
+La restauración del respaldo de HXE en un tenant nuevo (HX2) falló primero por configuración de Backint y después por cifrado. El segundo bloqueo no era una limitación: era un paso que no estaba en el plan.
+
+Secuencia de errores y qué los resolvió:
+
+| Error | Causa | Qué lo resolvió |
+| --- | --- | --- |
+| `parameters file must be provided` | Al tenant destino le faltaban las claves de Backint en su capa DATABASE | `data_backup_parameter_file`, `log_backup_parameter_file` y `catalog_backup_parameter_file` al mismo JSON, con `WITH RECONFIGURE`, verificado en `m_inifile_contents` |
+| `448 ... Backup rootkey ... not found in key store` | El tenant destino tiene su propio keystore; la llave raíz del respaldo vive en el keystore de origen y no viaja con el respaldo | Exportar las llaves raíz de HXE a archivo, validarlas e importarlas en HX2 con `RECOVER ENCRYPTION ROOT KEYS ... FOR HX2` |
+
+Después de la importación, `RECOVER DATA FOR HX2 USING BACKINT ('PISA_20261211_0215') CLEAR LOG` terminó sin error y el tenant quedó en `ACTIVE_STATUS = YES`. El detalle de las citas de SAP y de los comandos exactos está en `docs/restauracion-tenant-prueba.md`, secciones 10 a 12.
+
+### 14.1 El hallazgo que importa para el diseño
+
+El respaldo de las llaves raíz no va dentro del respaldo de datos y no puede ir a Cloud Storage por Backint: la sentencia `BACKUP ENCRYPTION ROOT KEYS` solo escribe en el sistema de archivos del servidor y no admite herramientas de terceros. Un respaldo cifrado sin ese archivo aparte no se puede restaurar en otra base, aunque los objetos estén completos y con MD5 correcto.
+
+### 14.2 Custodia en la máquina de prueba
+
+| Elemento | Ruta | Permisos |
+| --- | --- | --- |
+| Respaldo de llaves raíz de HXE (480 bytes) | `/usr/sap/HXE/home/rootkeys/rk_HXE_rootkeys` | `600`, dueño `hxeadm`, carpeta `700` |
+| Contraseña del respaldo de llaves | `/usr/sap/HXE/home/rootkeys/rk.pw` | `600`, dueño `hxeadm` |
+
+La contraseña también quedó guardada en la bóveda del usuario. No se transcribe en el repositorio.
+
+### 14.3 Lo que no está probado
+
+- Conteos de tablas y filas contra HXE. Tras la recuperación, HX2 tiene los usuarios de HXE y el usuario SYSTEM creado para el tenant de prueba ya no existe, así que no hay con qué entrar a contar. Queda pendiente.
+- Restauración del SYSTEMDB y recuperación con point-in-time. No se intentaron.
+
+### 14.4 Limpieza
+
+Se detuvo HX2 (queda detenido), se borró el alias `HX2KEY` de `hdbuserstore` y los archivos temporales que contenían la contraseña. No se modificó ni se rotó ninguna llave existente: solo se exportaron a archivo y se importaron en el tenant destino. El bucket quedó intacto con los dos objetos originales y su copia bajo la ruta `DB_HX2`.

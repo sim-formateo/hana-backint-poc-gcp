@@ -131,3 +131,83 @@ RECOVER DATA FOR HX2 USING BACKINT ('PISA_20261211_0215') CLEAR LOG
 Después: arrancar HX2, comparar conteos de tablas del esquema de SHINE contra HXE, borrar HX2 y, si se quiere dejar el bucket limpio, borrar los objetos copiados.
 
 La restauración usaría una copia reubicada en el bucket, no el objeto original en su ruta. Los bytes son los mismos y la integridad ya se comprobó por MD5.
+
+## 10. El bloqueo que quedaba: las llaves raíz del cifrado (11 de diciembre, 01:10 CST)
+
+Con las tres claves de Backint puestas en la capa DATABASE de HX2, la recuperación dejó de fallar por configuración y llegó hasta Backint: el agente leyó los objetos del bucket. Se detuvo al descifrar:
+
+```
+* 448: recovery could not be completed: [110162] Backup rootkey 3b8942ef2515347f36e3e72d0484adc90c9edff7e74f5c13c827b0b7b6b821 is required for decryption of backup files, but not found in key store. Please make sure you have provided the necessary keys before recovery., [30103] No root key matching hash:3b8942ef..., [110512] Backint reported 'BACKINT recovery job info .../DB_HX2/PISA_20261211_0215_databackup_0_1 failed with error code ERROR' in communication file.
+```
+
+Diagnóstico: la llave existe. `SYS.ENCRYPTION_ROOT_KEYS` la muestra ACTIVE en HXE y en SYSTEMDB, con ese mismo hash. Lo que pasa es que el tenant destino tiene su propio keystore: consultada desde HX2, la vista devuelve dos llaves PERSISTENCE y dos BACKUP propias, ninguna es la del respaldo.
+
+Qué dice SAP, con la cita de cada punto:
+
+- `SYS.ENCRYPTION_ROOT_KEYS`, columna IN_BACKUP: "Displays whether root key has been previously backed up: TRUE/FALSE" (SAP HANA SQL Reference Guide 2.0.07, System Views Reference). En HXE esa llave tenía IN_BACKUP = FALSE: nunca se había respaldado como llave raíz.
+- Administration Guide 2.0.07, 9.3.1.4.2 Back Up Root Keys (p. 510): "After you have generated or activated new encryption root keys or created a new tenant database with new root keys, you must back up all root keys."
+- Misma guía, nota sobre SSFS antes de recuperar: "In regular backup and recovery scenarios, the SSFS must always be restored from a recent root key backup before a database recovery, unless ... You are performing a recovery into the same database from which the backup was taken, and the database's secure store is intact and contains the latest root key changes."
+- SQL Reference 2.0.07, BACKUP ENCRYPTION ROOT KEYS (p. 718): "This statement can only be used to create encryption root key or LSS backups in the file system. Use with third-party backup tools is not supported."
+- SAP HANA Tenant Databases 2.0.08 (p. 117 y 125): las llaves raíz no se copian con el tenant ("Copy: No") y "When a tenant database is copied, all encryption root keys in the tenant database in the target system are different to those in the tenant database of the source system."
+
+Consecuencia para este POC: el respaldo de las llaves raíz no viaja dentro del respaldo de datos y no puede ir a GCS por Backint. Es un archivo aparte, en el sistema de archivos del servidor, y hay que custodiarlo junto con su contraseña. Sin ese archivo, un respaldo cifrado no se puede restaurar en otra base.
+
+## 11. Export e import de las llaves (11 de diciembre, 01:20 a 01:29 CST)
+
+Pasos ejecutados en la instancia, sobre la base HXE (DBID 3):
+
+1. Contraseña del respaldo de llaves, ejecutada dentro de la propia base HXE:
+
+   ```
+   ALTER SYSTEM SET ENCRYPTION ROOT KEYS BACKUP PASSWORD <contraseña>
+   ```
+
+   Nota de versión: en esta instalación el valor va SIN comillas y tiene que ser un identificador válido (letras y dígitos). Con comillas, o con un carácter especial dentro del valor, devuelve `257: sql syntax error ... incorrect syntax near`.
+
+2. Export con hdbnsutil, como usuario hxeadm:
+
+   ```
+   /usr/sap/HXE/HDB90/exe/hdbnsutil -backupRootKeys <archivo> --dbid=3 --type=BACKUP
+   ```
+
+   Salida: `Exporting root key backup for database HXE (DBID: 3) ... done.` El archivo resultante son 480 bytes.
+
+3. Validación antes de usarlo:
+
+   ```
+   hdbnsutil -validateRootKeysBackup <archivo> --password=<contraseña>
+   ```
+
+   Salida: `Successfully validated SSFS backup file <archivo>`.
+
+4. Importación en el tenant destino, desde SYSTEMDB y con HX2 detenido:
+
+   ```
+   RECOVER ENCRYPTION ROOT KEYS BACKUP FOR HX2 USING FILE ('<ruta>','<prefijo>') PASSWORD <contraseña>
+   ```
+
+   Detalle que costó un intento: la recuperación busca el archivo como `<prefijo>_rootkeys`, sin el nombre de la base. Con el prefijo `rk` el archivo tiene que estar en `<ruta>/rk_rootkeys`. La sentencia agrega las llaves, no reemplaza las existentes, y exige el tenant destino detenido.
+
+## 12. Recuperación completada (11 de diciembre, 01:32 CST)
+
+Con las llaves ya en el keystore de HX2, se detuvo el tenant y se repitió el mismo comando que antes fallaba:
+
+```
+RECOVER DATA FOR HX2 USING BACKINT ('PISA_20261211_0215') CLEAR LOG
+```
+
+Terminó sin error. Estado inmediatamente después:
+
+```
+DATABASE_NAME,ACTIVE_STATUS
+"SYSTEMDB","YES"
+"HXE","YES"
+"HX2","YES"
+```
+
+El tenant queda en YES porque la recuperación terminó y lo arrancó. Ese es el cambio verificable respecto del intento anterior, que moría en el error 448.
+
+## 13. Lo que queda abierto
+
+- Conteos de tablas y filas contra HXE. Al recuperar el respaldo de HXE en HX2, el tenant destino queda con los usuarios de HXE: el usuario SYSTEM que se había creado para HX2 ya no existe y el login falla con SQLSTATE 28000. Comparar conteos requiere un usuario de HXE, que este POC no tiene y no modifica. Queda como verificación pendiente, no como resultado.
+- Custodia de las llaves. El respaldo de llaves y su contraseña quedaron en la VM, fuera de `/tmp`, con permisos restringidos. La ruta y el detalle están en la bitácora.
