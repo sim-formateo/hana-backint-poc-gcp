@@ -222,3 +222,9 @@ En resumen: lo que este POC prueba es una restauración en otro tenant del mismo
 - Conteos de tablas y filas contra HXE. Al recuperar el respaldo de HXE en HX2, el tenant destino queda con los usuarios de HXE: el usuario SYSTEM que se había creado para HX2 ya no existe y el login falla con SQLSTATE 28000. Comparar conteos requiere un usuario de HXE, que este POC no tiene y no modifica. Queda como verificación pendiente, no como resultado.
 - Custodia fuera del host. Hoy el archivo de llaves raíz y su contraseña están en el mismo servidor que la base de datos, que es justo lo que la guía de SAP pide evitar. Mover el archivo a un destino externo, por ejemplo el bucket, dejando la contraseña solo en la bóveda, está pendiente de decisión.
 - Restauración del SYSTEMDB y recuperación a un punto en el tiempo. No se intentaron.
+
+### 13.1 Por qué no hay comparación de conteos
+
+No es un olvido ni una prueba que quedó a medias por descuido. El tenant HX2 es la imagen del respaldo del 10 de diciembre a las 20:15, y esa misma noche, alrededor de las 22:25, se rotaron las contraseñas de HANA. El catálogo de usuarios de HX2 es el anterior a la rotación, así que ninguna credencial vigente abre ese tenant: se probó con el alias de HXE apuntando a HX2 y responde `SQLSTATE: 28000`. Crear un usuario de solo lectura hoy en HXE tampoco sirve, porque ese usuario no existiría en HX2.
+
+Comparar conteos exigiría restaurar otra vez en un tenant nuevo con un usuario posterior a la rotación. Se descartó por decisión del usuario, para no repetir un trabajo que ya se hizo. La evidencia de la restauración es el arranque del tenant, que es lo que el proceso de HANA deja ver cuando la recuperación termina.

@@ -198,7 +198,7 @@ Las dos mitades están en el mismo servidor. Eso alcanza para una restauración 
 
 ### 14.3 Lo que no está probado
 
-- Conteos de tablas y filas contra HXE. Tras la recuperación, HX2 tiene los usuarios de HXE y el usuario SYSTEM creado para el tenant de prueba ya no existe, así que no hay con qué entrar a contar. Queda pendiente.
+- Conteos de tablas y filas contra HXE. Tras la recuperación, HX2 tiene el catálogo de usuarios de HXE tal como estaba a las 20:15 del 10 de diciembre; las contraseñas se rotaron a las 22:25 de esa noche, así que ninguna credencial vigente abre el tenant (probado: SQLSTATE 28000). Comparar exigiría restaurar de nuevo con un usuario posterior a la rotación, y se descartó para no repetir trabajo. Queda fuera de alcance, no pendiente.
 - Recuperación tras pérdida total del servidor. El material de llaves vive en el mismo host que la base, así que este POC no cubre ese escenario.
 - Restauración del SYSTEMDB y recuperación con point-in-time. No se intentaron.
 
