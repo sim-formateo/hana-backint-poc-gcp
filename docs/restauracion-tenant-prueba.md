@@ -97,3 +97,37 @@ El agente de Backint arma el nombre del objeto en Cloud Storage con la ruta que 
 2. Comprobar si otra versión del agente admite una ruta de origen configurable.
 
 Ninguna de las dos se ejecutó todavía. La restauración sigue sin estar probada.
+
+## 9. Comandos preparados para el siguiente intento
+
+Copiar los dos objetos a la ruta del tenant destino dentro del mismo bucket, con copia del lado del servidor (no se descarga ni se vuelve a subir nada):
+
+```
+B=pisa-hana-backint-poc-backups
+U=https://storage.googleapis.com
+M=http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default
+curl -fsS -H "Metadata-Flavor: Google" $M/token -o /tmp/tk.json
+K=$(python3 -c "import json;print(json.load(open('/tmp/tk.json'))['access_token'])")
+G(){ printf 'header = "Authorization: Bearer %s"\n' "$K" | curl -sSf -K - "$@"; }
+
+# los nombres de objeto van con las barras codificadas como %2F
+SRC1=hana-nativo%2FHXE%2Fusr%2Fsap%2FHXE%2FSYS%2Fglobal%2Fhdb%2Fbackint%2FDB_HXE%2FPISA_20261211_0215_databackup_0_1%2F1796955289647.bak
+DST1=hana-nativo%2FHXE%2Fusr%2Fsap%2FHXE%2FSYS%2Fglobal%2Fhdb%2Fbackint%2FDB_HX2%2FPISA_20261211_0215_databackup_0_1%2F1796955289647.bak
+
+G -X POST "$U/storage/v1/b/$B/o/$SRC1/rewriteTo/b/$B/o/$DST1"
+```
+
+El mismo par para `..._databackup_2_1/1796955290938.bak`. Conviene comprobar al final que los objetos nuevos tienen el mismo `md5Hash` que los originales.
+
+Secuencia de recuperación, con el tenant destino creado y detenido:
+
+```
+CREATE DATABASE HX2 SYSTEM USER PASSWORD <contraseña>     # la contraseña va sin comillas, por archivo con hdbsql -I
+ALTER SYSTEM STOP DATABASE HX2
+# en HX2: data_backup_parameter_file = /usr/sap/HXE/SYS/global/hdb/opt/backint/backint-gcs/params-poc-data.json
+RECOVER DATA FOR HX2 USING BACKINT ('PISA_20261211_0215') CLEAR LOG
+```
+
+Después: arrancar HX2, comparar conteos de tablas del esquema de SHINE contra HXE, borrar HX2 y, si se quiere dejar el bucket limpio, borrar los objetos copiados.
+
+La restauración usaría una copia reubicada en el bucket, no el objeto original en su ruta. Los bytes son los mismos y la integridad ya se comprobó por MD5.
