@@ -152,3 +152,18 @@ Descarga y restauración. No se deducen del catálogo ni del listado de objetos.
 ### 12.7 Limpieza
 
 Se borraron los alias de `hdbuserstore` creados por esta prueba con la credencial anterior. No se cambiaron usuarios, contraseñas, SHINE ni XSA, y no se generó ninguna llave de servicio.
+
+## 13. Descarga de los objetos del respaldo (10 de diciembre, 20:44 CST)
+
+Prueba separada del respaldo: bajar los dos objetos y comprobar que llegan completos.
+
+| Comprobación | Resultado |
+| --- | --- |
+| Descarga del objeto `..._databackup_0_1/1796955289647.bak` | HTTP 200, 159,744 bytes |
+| Descarga del objeto `..._databackup_2_1/1796955290938.bak` | HTTP 200, 2,063,609,856 bytes |
+| Tamaños contra el catálogo y el listado del bucket | Coinciden exactamente |
+| Integridad | MD5 calculado en la VM y comparado con `md5Hash` del objeto en Cloud Storage: coincide en los dos |
+
+Los MD5 no se transcriben aquí porque no aportan nada al lector; la comprobación se hizo archivo por archivo con `openssl md5 -binary` contra el valor que devuelve la API de Cloud Storage.
+
+Con esto quedan cubiertos los criterios "Alcanzable" y "Descargado" del procedimiento. Falta la restauración.

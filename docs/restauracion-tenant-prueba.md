@@ -48,3 +48,32 @@ Pendiente de ejecución. Esta sección se sustituye por el resultado real, con l
 - [Recuperación de un tenant en otro tenant, ejemplo con `USING SOURCE`](https://documentation.commvault.com/11.42/commcell-console/sap_hana_multitenant_database_container_database_restore_to_different_tenant_database.html)
 - [Recuperación por CLI, crear base nueva y detenerla antes de recuperar](https://learn.microsoft.com/en-us/azure/backup/tutorial-sap-hana-restore-cli)
 - [Guía de operaciones de SAP HANA en Google Cloud](https://docs.cloud.google.com/sap/docs/sap-hana-operations-guide)
+
+## 6. Mediciones y hallazgos (10 de diciembre, 20:40 CST)
+
+| Dato | Valor medido |
+| --- | --- |
+| Memoria total | 31 GB, 14 GB en uso, 16 GB disponibles |
+| Disco | un solo sistema de archivos, 150 GB con 62 GB libres; no hay montaje `/hana` separado |
+| Descarga de los dos `.bak` | HTTP 200, 159,744 y 2,063,609,856 bytes, MD5 idéntico al del bucket |
+
+El primer intento de crear el tenant con `CREATE DATABASE HX2` devolvió error de sintaxis en la posición 17. La causa está identificada en la documentación de SAP para HANA Express: la sentencia exige la contraseña del usuario SYSTEM del tenant nuevo.
+
+```
+CREATE DATABASE <nombre> SYSTEM USER PASSWORD <contraseña>
+```
+
+Ese es el comando correcto. La contraseña se pasa a `hdbsql` por archivo (`-I`), nunca como argumento de línea de comandos, y el archivo se borra al terminar.
+
+## 7. Comando de recuperación preparado
+
+Con el tenant destino creado y detenido, y su `data_backup_parameter_file` apuntando al JSON de Backint del POC:
+
+```
+RECOVER DATABASE FOR <destino> UNTIL TIMESTAMP '<fecha_hora>' CLEAR LOG
+  USING SOURCE 'HXE@HXE' CHECK ACCESS USING BACKINT
+```
+
+Se ejecuta desde SYSTEMDB con un alias de `hdbuserstore` que apunte al sistema. El tenant HXE sigue en línea y no se modifica en ningún paso.
+
+Pendiente antes de ejecutar: confirmar si el tenant nuevo hereda el archivo de parámetros o hay que escribirlo en su configuración, y con qué credencial se hace sin pasar contraseñas por la línea de comandos.
